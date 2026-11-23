@@ -1,0 +1,41 @@
+<h1>Checkout desk</h1>
+
+<form method="GET" action="/desk/lookup" class="search">
+  <input type="search" name="q" placeholder="Reservation #, name, or email" autofocus>
+  <button type="submit" class="small">Find</button>
+  <a href="/items" class="btn secondary small">New walk-up reservation</a>
+</form>
+<p class="muted">For a walk-up, add items to the cart and enter the borrower's email on the cart page.</p>
+
+<h2>Checked out <span class="muted">(<%= out.length %>)</span></h2>
+<%- include('../reservations/_table', { rows: out, showUser: true }) %>
+
+<h2>Ready for pickup today <span class="muted">(<%= pickups.length %>)</span></h2>
+<%- include('../reservations/_table', { rows: pickups, showUser: true }) %>
+
+<h2>Waiting for approval <span class="muted">(<%= pending.length %>)</span></h2>
+<% if (!pending.length) { %>
+  <p class="muted">Nothing pending.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>#</th><th>Borrower</th><th>Items</th><th>Pickup</th><th></th></tr></thead>
+    <tbody>
+      <% pending.forEach(r => { %>
+        <tr>
+          <td><a href="/reservations/<%= r.id %>">#<%= r.id %></a></td>
+          <td><%= r.user_name %></td>
+          <td><%= r.items_summary %></td>
+          <td><%= fmt(r.pickup_time) %></td>
+          <td class="nowrap">
+            <form method="POST" action="/reservations/<%= r.id %>/approve" class="inline">
+              <input type="hidden" name="return_to" value="desk"><button type="submit" class="small">Approve</button>
+            </form>
+            <form method="POST" action="/reservations/<%= r.id %>/deny" class="inline" onsubmit="return confirm('Deny #<%= r.id %>?');">
+              <input type="hidden" name="return_to" value="desk"><button type="submit" class="small danger">Deny</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>

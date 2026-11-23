@@ -1,0 +1,20 @@
+<table>
+  <thead>
+    <tr><th>#</th><% if (showUser) { %><th>Borrower</th><% } %><th>Items</th><th>Pickup</th><th>Return</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    <% rows.forEach(r => { %>
+      <tr class="<%= r.late ? 'late' : '' %>">
+        <td><a href="/reservations/<%= r.id %>">#<%= r.id %></a></td>
+        <% if (showUser) { %><td><%= r.user_name %><br><span class="muted"><%= r.user_email %></span></td><% } %>
+        <td><%= r.items_summary %></td>
+        <td><%= fmt(r.pickup_time) %></td>
+        <td><%= fmt(r.return_time) %><% if (r.late) { %> <span class="badge late">late</span><% } %></td>
+        <td><span class="badge <%= r.status %>"><%= r.status.replace('_', ' ') %></span></td>
+      </tr>
+    <% }) %>
+    <% if (!rows.length) { %>
+      <tr><td colspan="<%= showUser ? 6 : 5 %>" class="muted">None.</td></tr>
+    <% } %>
+  </tbody>
+</table>

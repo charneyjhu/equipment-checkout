@@ -1,79 +1,94 @@
-# Equipment Checkout System
+# PCM Equipment Checkout
 
-A small circulating-equipment checkout app in the spirit of LibCal/connect2: browse
-equipment, request reservations, and let staff check items in and out — with three
-permission levels.
+A circulating-equipment checkout app in the spirit of LibCal/connect2. Borrowers
+fill a cart and reserve a pickup/return window; staff hand items over and check
+them back in at the desk. Three permission levels, open-hours scheduling, and
+email notifications.
 
 ## Roles
 
-- **admin** — manages users, categories, items, and per-item authorization lists;
-  everything workers can do.
-- **worker** — runs the checkout desk (check items out/in), reviews and
-  approves/denies reservation requests, views history.
-- **user** — browses equipment and availability, views item details, and requests
-  reservations for items they're allowed to borrow.
+- **admin**: manages users, categories, items, per-item authorization lists, and
+  checkout center hours; everything workers can do.
+- **worker**: runs the checkout desk (check out / check in), approves or denies
+  reservations, makes reservations on someone's behalf.
+- **user**: browses equipment, builds a cart, and reserves items they're allowed
+  to borrow.
 
-Some items can be marked **"requires authorization"** (e.g. cameras, laser cutter
-access). Only users an admin has explicitly authorized for that item can reserve or
-be checked out for it; unrestricted items are open to any logged-in user.
+There's no public self-registration. An admin adds people from **Users**, and
+they get an activation email with a link to choose their password.
 
-There's intentionally no public self-registration — an admin creates accounts from
-**Admin → Users**, which keeps roles and authorizations under control.
+## Concepts
+
+- **Reservations** hold any number of items with one pickup and one return time.
+  They're numbered sequentially from **#1001**, and `/reservations/1001` is the
+  reservation's page (borrowers can change times or cancel there).
+- **Individual items** have their own page and asset tag (e.g. a camera).
+  **Counted items** are interchangeable and tracked only by quantity (e.g.
+  "XLR Cable, Long": 20 on hand). They show a count and a quantity box instead of a page.
+- **Needs approval** (per item): a reservation containing such an item starts as
+  *pending* until staff approve it. Everything else is confirmed automatically.
+  Reservations staff make are always confirmed.
+- **Requires authorization** (per item): only users an admin lists on the item
+  page can borrow it.
+- **Staff-only categories** (e.g. Office) are hidden from regular users.
+- **Hours**: a weekly schedule plus date-range closures / special hours (Hours
+  page). Pickup and return times must fall within open hours. The loan period
+  (per item, default 48 h; a cart uses the shortest one in it) sets the latest
+  return. If that lands while the center is closed, the deadline extends to the
+  close of the next open day. Staff can override hours and loan limits.
+  Default hours on a new install are Mon–Fri 7–9 PM.
+
+Reservation statuses: `pending` → `confirmed` → `checked_out` → `returned`
+(or `denied` / `cancelled`). Items can be checked in individually; the
+reservation completes when everything is back.
+
+## Emails
+
+Sent to the borrower when:
+- an account is created (activation link to set a password; admins can resend it,
+  or send a password-reset link, from Users)
+- a reservation is made, changed, approved, denied, or cancelled (with a link to
+  the reservation page)
+- items are returned
+- a checkout is more than 15 minutes overdue (one notice)
+
+Every email is recorded in **Admin → Email Log**. Until `SMTP_*` settings are in
+`.env`, emails are only recorded there, not sent, which is useful for testing.
+Delivery is via SMTP2GO (JHU doesn't allow service accounts); see `.env.example`.
 
 ## Setup
 
 ```bash
 npm install
 cp .env.example .env
-# edit .env — set SESSION_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD at minimum
-npm run seed    # creates the admin account + a few sample categories/items
+# edit .env: set SESSION_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, APP_URL, and SMTP settings
+npm run seed    # creates the admin account + sample categories/items
 npm start
 ```
 
-The app runs at `http://localhost:3000` (or `$PORT`). Log in with the
-`ADMIN_EMAIL` / `ADMIN_PASSWORD` you set in `.env`, then change that password
-by adding a fresh admin user and deactivating the seeded one, or wiring up a
-password-change route if you want one (not included — this is a staff-managed
-system, not self-service).
+The app runs at `http://localhost:3000` (or `$PORT`).
 
-## Data model
+## Data
 
-SQLite via `better-sqlite3`, file at `db/checkout.sqlite3` (created automatically).
-Core tables: `users`, `categories`, `items`, `item_authorizations`, `reservations`,
-`checkouts`. See `db/schema.sql` for the full schema and constraints.
-
-An item's live status is derived, not just the stored `status` column: it's
-"checked out" if there's a `checkouts` row with no `return_time` yet, otherwise it
-falls back to the stored status (`available`, `maintenance`, or `retired`).
-
-## Typical flows
-
-- **User reserves an item**: browses `/items`, opens an item, submits a
-  start/end time. This creates a `pending` reservation. Overlapping requests for
-  the same item are rejected automatically.
-- **Staff reviews reservations**: `/reservations/queue` lists pending requests;
-  approve or deny each one.
-- **Staff checks an item out**: `/desk`, pick the item and enter the borrower's
-  email (optionally referencing an approved reservation's ID to mark it
-  fulfilled). The due time is set automatically from the item's loan period.
-- **Staff checks an item back in**: from the same desk page, one click marks the
-  checkout returned and the item available again.
+SQLite via `better-sqlite3`, file at `db/checkout.sqlite3`. `db/schema.sql` has
+the full schema. `db/db.js` applies it on boot and runs migrations (tracked with
+`PRAGMA user_version`, with a backup saved to `db/backup-*.sqlite3` before each
+migration). Times are stored as local `YYYY-MM-DD HH:MM` strings in `TZ`
+(default America/New_York).
 
 ## Deploying on a server you control
 
-This is a small Node app with no build step, which fits a systemd-managed
-deployment behind a reverse proxy:
+This is a small Node app with no build step:
 
 1. Copy the project to the server, `npm install --omit=dev`, set up `.env` with a
-   real `SESSION_SECRET` and `SECURE_COOKIES=true`.
-2. Put it behind nginx (or similar) terminating HTTPS, proxying to
-   `127.0.0.1:3000`.
-3. Run it as a systemd service so it restarts on crash/reboot, e.g.:
+   real `SESSION_SECRET`, `SECURE_COOKIES=true`, the public `APP_URL`, and SMTP settings.
+2. Put it behind nginx (or similar) terminating HTTPS, proxying to `127.0.0.1:3000`.
+3. Run it as a systemd service so it restarts on crash/reboot:
 
    ```ini
    # /etc/systemd/system/equipment-checkout.service
    [Unit]
-   Description=Equipment Checkout System
+   Description=PCM Equipment Checkout
    After=network.target
 
    [Service]
@@ -87,22 +102,15 @@ deployment behind a reverse proxy:
    WantedBy=multi-user.target
    ```
 
-   Then `sudo systemctl enable --now equipment-checkout`.
-4. Back up `db/checkout.sqlite3` regularly (it's the entire database — a simple
-   cron job copying it somewhere safe is enough at this scale).
+4. Back up `db/checkout.sqlite3` regularly.
 
-## Known limitations / good next steps
+Run exactly **one** instance: the overdue-email check runs inside the web process.
 
-- No email notifications (reservation approved/denied, due-date reminders) —
-  straightforward to add with nodemailer if you want them.
-- No self-service password reset; admins manage accounts directly.
-- Availability is checked by simple time-range overlap per item, not a full
-  calendar UI — fine at "a few dozen items," but a visual calendar would help at
-  larger scale.
-- No barcode/QR scanning at the desk yet; checkout currently matches by typed
-  email + a dropdown of available items. A barcode reader that types into a
-  focused text field would work with minimal changes (it behaves like a fast
-  keyboard).
-- Sessions are stored in `db/sessions.sqlite3` (persists across restarts), but
-  there's no session cleanup job — SQLite handles this fine at this scale, but
-  worth pruning periodically if this runs for years.
+## Known limitations / next steps
+
+- Items can't be added to or removed from an existing reservation yet (cancel and
+  rebook, or staff can check in partial returns).
+- Confirmed reservations that are never picked up stay on the desk list. There's
+  no automatic no-show expiry.
+- No self-service "forgot password". Admins send reset links from Users.
+- No barcode scanning at the desk yet.

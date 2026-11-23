@@ -1,0 +1,105 @@
+<p><a href="<%= isStaff ? '/reservations' : '/my/reservations' %>">&larr; Reservations</a></p>
+<h1>Reservation #<%= r.id %> <span class="badge <%= r.status %>"><%= r.status.replace('_', ' ') %></span><% if (isLate) { %> <span class="badge late">late</span><% } %></h1>
+
+<div class="card">
+  <dl class="facts">
+    <% if (isStaff || r.user_id !== currentUser.id) { %>
+      <dt>Borrower</dt><dd><%= r.user_name %> <span class="muted"><%= r.user_email %></span></dd>
+    <% } %>
+    <dt>Pickup</dt><dd><%= fmt(r.pickup_time) %><% if (r.picked_up_at) { %> <span class="muted">(picked up <%= fmt(r.picked_up_at) %>)</span><% } %></dd>
+    <dt>Return by</dt><dd><%= fmt(r.return_time) %></dd>
+    <% if (r.notes) { %><dt>Notes</dt><dd><%= r.notes %></dd><% } %>
+    <% if (isStaff && r.staff_notes) { %><dt>Staff notes</dt><dd class="pre"><%= r.staff_notes %></dd><% } %>
+  </dl>
+  <% if (r.status === 'pending') { %>
+    <p class="muted">Waiting for staff approval. You'll get an email when it's reviewed.</p>
+  <% } %>
+</div>
+
+<h2>Items</h2>
+<% if (isStaff && r.status === 'checked_out') { %>
+<form method="POST" action="/reservations/<%= r.id %>/return" id="return-form">
+<% } %>
+<table>
+  <thead><tr><% if (isStaff && r.status === 'checked_out') { %><th></th><% } %><th>Item</th><th>Qty</th><th>Returned</th></tr></thead>
+  <tbody>
+    <% r.lines.forEach(l => { %>
+      <tr>
+        <% if (isStaff && r.status === 'checked_out') { %>
+          <td><% if (!l.returned_at) { %><input type="checkbox" name="line_ids" value="<%= l.id %>" aria-label="Return <%= l.item_name %>"><% } %></td>
+        <% } %>
+        <td><%= l.item_name %> <% if (l.asset_tag) { %><span class="muted"><%= l.asset_tag %></span><% } %>
+          <% if (l.needs_approval) { %><span class="tag">needs approval</span><% } %></td>
+        <td><%= l.quantity %></td>
+        <td><%= l.returned_at ? fmt(l.returned_at) : '—' %><% if (l.condition_in) { %> <span class="muted"><%= l.condition_in %></span><% } %></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+<% if (isStaff && r.status === 'checked_out') { %>
+  <div class="actions">
+    <input type="text" name="condition_in" placeholder="Condition notes (optional)">
+    <button type="submit">Check in selected</button>
+    <button type="submit" name="all" value="1" class="secondary">Check in everything</button>
+  </div>
+</form>
+<% } %>
+
+<% if (isStaff && r.status === 'pending') { %>
+  <div class="actions">
+    <form method="POST" action="/reservations/<%= r.id %>/approve" class="inline"><button type="submit">Approve</button></form>
+    <form method="POST" action="/reservations/<%= r.id %>/deny" class="inline"
+          onsubmit="return confirm('Deny this reservation? The borrower will be emailed.');"><button type="submit" class="danger">Deny</button></form>
+  </div>
+<% } %>
+
+<% if (isStaff && r.status === 'confirmed') { %>
+  <h2>Check out</h2>
+  <form method="POST" action="/reservations/<%= r.id %>/checkout" class="actions">
+    <input type="text" name="condition_out" placeholder="Condition notes (optional)">
+    <button type="submit">Hand over items &amp; check out</button>
+  </form>
+<% } %>
+
+<% if (canEdit) { %>
+  <h2><%= r.status === 'checked_out' ? 'Extend return time' : 'Change times' %></h2>
+  <div class="two-col">
+    <form class="stack" method="POST" action="/reservations/<%= r.id %>/edit">
+      <% if (r.status !== 'checked_out') { %>
+        <label>Pickup time
+          <input type="datetime-local" name="pickup_time" step="900" required value="<%= toInput(r.pickup_time) %>">
+        </label>
+      <% } %>
+      <label>Return time
+        <input type="datetime-local" name="return_time" step="900" value="<%= toInput(r.return_time) %>">
+        <span class="muted">Loan period <%= loanHours %> hours. With the current pickup time, the latest return is <%= fmt(latest) %>. Leave blank to use the latest allowed.</span>
+      </label>
+      <button type="submit">Save changes</button>
+      <% if (!isStaff && r.lines.some(l => l.needs_approval) && r.status === 'confirmed') { %>
+        <p class="muted">Changing the time sends this reservation back for staff approval.</p>
+      <% } %>
+    </form>
+    <div>
+      <h3>Open hours</h3>
+      <%- include('../hours/_upcoming', { days: upcomingHours.slice(0, 10) }) %>
+    </div>
+  </div>
+<% } %>
+
+<% if (canCancel) { %>
+  <form method="POST" action="/reservations/<%= r.id %>/cancel"
+        onsubmit="return confirm('Cancel reservation #<%= r.id %>?');">
+    <button type="submit" class="danger">Cancel reservation</button>
+  </form>
+<% } %>
+
+<% if (isStaff) { %>
+  <h2>History</h2>
+  <ul class="muted timeline">
+    <li>Created <%= fmt(r.created_at) %><% if (r.created_by && r.created_by !== r.user_id) { %> by <%= nameOf(r.created_by) %><% } %></li>
+    <% if (r.decided_at) { %><li><%= r.status === 'denied' ? 'Denied' : 'Approved' %> <%= fmt(r.decided_at) %> by <%= nameOf(r.decided_by) %></li><% } %>
+    <% if (r.picked_up_at) { %><li>Checked out <%= fmt(r.picked_up_at) %> by <%= nameOf(r.checked_out_by) %></li><% } %>
+    <% if (r.late_notified_at) { %><li>Late notice emailed <%= fmt(r.late_notified_at) %></li><% } %>
+    <% if (r.completed_at) { %><li>All items returned <%= fmt(r.completed_at) %></li><% } %>
+  </ul>
+<% } %>

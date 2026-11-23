@@ -1,26 +1,7 @@
 <h1>My reservations</h1>
 
-<% if (reservations.length === 0) { %>
+<% if (rows.length === 0) { %>
   <p class="muted">You haven't made any reservations yet. <a href="/items">Browse equipment</a>.</p>
 <% } else { %>
-  <table>
-    <thead><tr><th>Item</th><th>Start</th><th>End</th><th>Status</th><th></th></tr></thead>
-    <tbody>
-      <% reservations.forEach(r => { %>
-        <tr>
-          <td><a href="/items/<%= r.item_id %>"><%= r.item_name %></a></td>
-          <td><%= r.start_time %></td>
-          <td><%= r.end_time %></td>
-          <td><span class="badge <%= r.status %>"><%= r.status %></span></td>
-          <td>
-            <% if (['pending','approved'].includes(r.status)) { %>
-              <form method="POST" action="/reservations/<%= r.id %>/cancel">
-                <button type="submit" class="link-btn">Cancel</button>
-              </form>
-            <% } %>
-          </td>
-        </tr>
-      <% }) %>
-    </tbody>
-  </table>
+  <%- include('_table', { rows, showUser: false }) %>
 <% } %>

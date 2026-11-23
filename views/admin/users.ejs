@@ -5,7 +5,7 @@
 <% } %>
 
 <table>
-  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
   <tbody>
     <% users.forEach(u => { %>
       <tr>
@@ -14,14 +14,23 @@
         <td>
           <form method="POST" action="/admin/users/<%= u.id %>/role?_method=PUT" class="inline">
             <select name="role" onchange="this.form.submit()" style="width:auto">
-              <% ['admin','worker','user'].forEach(r => { %>
+              <% ['admin', 'worker', 'user'].forEach(r => { %>
                 <option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= r %></option>
               <% }) %>
             </select>
           </form>
         </td>
-        <td><%= u.active ? 'Yes' : 'No' %></td>
         <td>
+          <% if (!u.active) { %><span class="badge cancelled">deactivated</span>
+          <% } else if (!u.activated_at) { %><span class="badge pending">invited</span>
+          <% } else { %><span class="badge available">active</span><% } %>
+        </td>
+        <td class="nowrap">
+          <% if (u.active) { %>
+          <form method="POST" action="/admin/users/<%= u.id %>/send-link" class="inline">
+            <button type="submit" class="link-btn"><%= u.activated_at ? 'Send password reset' : 'Resend activation' %></button>
+          </form> ·
+          <% } %>
           <form method="POST" action="/admin/users/<%= u.id %>/toggle-active?_method=PUT" class="inline">
             <button type="submit" class="link-btn"><%= u.active ? 'Deactivate' : 'Reactivate' %></button>
           </form>
@@ -39,9 +48,6 @@
   <label>Email
     <input type="email" name="email" required>
   </label>
-  <label>Temporary password
-    <input type="text" name="password" required>
-  </label>
   <label>Role
     <select name="role">
       <option value="user">user</option>
@@ -49,6 +55,6 @@
       <option value="admin">admin</option>
     </select>
   </label>
-  <button type="submit">Add user</button>
+  <button type="submit">Add user &amp; send activation email</button>
 </form>
-<p class="muted">There's no self-registration by design — accounts are created here so roles and authorizations stay controlled.</p>
+<p class="muted">They'll get an email with a link to choose their password. The link expires after 7 days. Use "Resend activation" to send a fresh one.</p>

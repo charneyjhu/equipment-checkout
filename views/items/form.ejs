@@ -1,3 +1,7 @@
+<%
+  // `draft` holds submitted values after a validation error; otherwise use the saved item.
+  const v = (typeof draft !== 'undefined' && draft) ? draft : (item || { kind: 'unique', quantity: 1, loan_period_hours: 48, status: 'available' });
+%>
 <h1><%= item ? 'Edit item' : 'Add item' %></h1>
 
 <% if (error) { %>
@@ -5,40 +9,66 @@
 <% } %>
 
 <form class="stack" method="POST" action="<%= item ? `/items/${item.id}?_method=PUT` : '/items' %>">
+  <fieldset class="kind">
+    <legend>Type</legend>
+    <label class="check"><input type="radio" name="kind" value="unique" <%= v.kind !== 'bulk' ? 'checked' : '' %>>
+      Individual item <span class="muted">(its own page and asset tag, e.g. a camera)</span></label>
+    <label class="check"><input type="radio" name="kind" value="bulk" <%= v.kind === 'bulk' ? 'checked' : '' %>>
+      Counted item <span class="muted">(interchangeable, tracked by quantity, e.g. XLR cables)</span></label>
+  </fieldset>
   <label>Name
-    <input type="text" name="name" required value="<%= item ? item.name : '' %>">
+    <input type="text" name="name" required value="<%= v.name || '' %>">
   </label>
-  <label>Asset tag
-    <input type="text" name="asset_tag" value="<%= item && item.asset_tag ? item.asset_tag : '' %>">
+  <label data-kind="bulk">Quantity on hand
+    <input type="number" name="quantity" min="1" value="<%= v.quantity || 1 %>">
+  </label>
+  <label data-kind="unique">Asset tag
+    <input type="text" name="asset_tag" value="<%= v.asset_tag || '' %>">
   </label>
   <label>Category
     <select name="category_id">
       <option value="">Uncategorized</option>
       <% categories.forEach(c => { %>
-        <option value="<%= c.id %>" <%= item && item.category_id === c.id ? 'selected' : '' %>><%= c.name %></option>
+        <option value="<%= c.id %>" <%= Number(v.category_id) === c.id ? 'selected' : '' %>><%= c.name %><%= c.staff_only ? ' (staff only)' : '' %></option>
       <% }) %>
     </select>
   </label>
   <label>Description
-    <textarea name="description" rows="3"><%= item && item.description ? item.description : '' %></textarea>
+    <textarea name="description" rows="3"><%= v.description || '' %></textarea>
   </label>
   <label>Loan period (hours)
-    <input type="number" name="loan_period_hours" value="<%= item ? item.loan_period_hours : 72 %>" min="1">
+    <input type="number" name="loan_period_hours" value="<%= v.loan_period_hours || 48 %>" min="1">
+    <span class="muted">If the return deadline lands while the center is closed, it extends to the end of the next open day.</span>
   </label>
-  <label>
-    <input type="checkbox" name="requires_authorization" value="1" style="width:auto"
-      <%= item && item.requires_authorization ? 'checked' : '' %>>
-    Requires authorization to reserve/borrow
+  <label class="check">
+    <input type="checkbox" name="needs_approval" value="1" <%= v.needs_approval ? 'checked' : '' %>>
+    Needs approval <span class="muted">(reservations with this item wait for staff review instead of being confirmed automatically)</span>
+  </label>
+  <label class="check">
+    <input type="checkbox" name="requires_authorization" value="1" <%= v.requires_authorization ? 'checked' : '' %>>
+    Requires authorization <span class="muted">(only users you list on the item page can borrow it)</span>
   </label>
   <% if (item) { %>
     <label>Status
       <select name="status">
-        <% ['available','checked_out','maintenance','retired'].forEach(s => { %>
-          <option value="<%= s %>" <%= item.status === s ? 'selected' : '' %>><%= s.replace('_',' ') %></option>
+        <% ['available', 'maintenance', 'retired'].forEach(s => { %>
+          <option value="<%= s %>" <%= v.status === s ? 'selected' : '' %>><%= s %></option>
         <% }) %>
       </select>
-      <span class="muted">Checked-out status is normally set automatically by the checkout desk — only change this manually to correct a mistake.</span>
+      <span class="muted">Whether it's checked out is tracked automatically from reservations.</span>
     </label>
   <% } %>
   <button type="submit"><%= item ? 'Save changes' : 'Add item' %></button>
 </form>
+
+<script>
+  (function () {
+    const radios = document.querySelectorAll('input[name="kind"]');
+    function sync() {
+      const kind = document.querySelector('input[name="kind"]:checked').value;
+      document.querySelectorAll('[data-kind]').forEach(el => { el.hidden = el.dataset.kind !== kind; });
+    }
+    radios.forEach(r => r.addEventListener('change', sync));
+    sync();
+  })();
+</script>

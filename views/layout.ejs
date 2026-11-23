@@ -3,29 +3,33 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= title %> · Equipment Checkout</title>
+  <title><%= title %> · <%= SITE_NAME %></title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-  <% if (typeof currentUser !== 'undefined' && currentUser) { %>
+  <% if (currentUser) { %>
   <header class="topbar">
-    <a class="brand" href="/items">Equipment Checkout</a>
+    <a class="brand" href="/"><%= SITE_NAME %></a>
     <nav>
       <a href="/items">Browse</a>
+      <a href="/cart">Cart<% if (cartCount) { %> <span class="count"><%= cartCount %></span><% } %></a>
       <a href="/my/reservations">My Reservations</a>
-      <% if (currentUser.role === 'admin' || currentUser.role === 'worker') { %>
-        <a href="/desk">Checkout Desk</a>
-        <a href="/reservations/queue">Reservation Queue</a>
-        <a href="/checkouts/history">History</a>
+      <a href="/hours">Hours</a>
+      <% if (isStaff) { %>
+        <span class="nav-sep"></span>
+        <a href="/desk">Desk</a>
+        <a href="/reservations">All Reservations</a>
       <% } %>
       <% if (currentUser.role === 'admin') { %>
+        <span class="nav-sep"></span>
         <a href="/admin/users">Users</a>
         <a href="/admin/categories">Categories</a>
         <a href="/items/new">Add Item</a>
+        <a href="/admin/emails">Email Log</a>
       <% } %>
     </nav>
     <div class="who">
-      <span><%= currentUser.name %> <em>(<%= currentUser.role %>)</em></span>
+      <a href="/account/password" title="Change password"><%= currentUser.name %></a> <em>(<%= currentUser.role %>)</em>
       <form action="/logout" method="POST" class="inline">
         <button type="submit" class="link-btn">Log out</button>
       </form>
@@ -33,6 +37,9 @@
   </header>
   <% } %>
   <main class="container">
+    <% if (flash) { %>
+      <div class="<%= flash.type === 'error' ? 'error-box' : 'ok-box' %>"><%= flash.msg %></div>
+    <% } %>
     <%- body %>
   </main>
 </body>

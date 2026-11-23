@@ -1,0 +1,17 @@
+<h1><%= t.purpose === 'reset' ? 'Set a new password' : `Welcome, ${t.user_name.split(' ')[0]}` %></h1>
+<p class="muted"><%= t.purpose === 'reset' ? 'Choose a new password' : 'Choose a password to activate your account' %> for <strong><%= t.user_email %></strong>.</p>
+
+<% if (error) { %>
+  <div class="error-box"><%= error %></div>
+<% } %>
+
+<form class="stack" method="POST" action="/activate/<%= token %>">
+  <label>New password
+    <input type="password" name="password" required minlength="8" autocomplete="new-password" autofocus>
+    <span class="muted">At least 8 characters.</span>
+  </label>
+  <label>Confirm password
+    <input type="password" name="confirm" required minlength="8" autocomplete="new-password">
+  </label>
+  <button type="submit"><%= t.purpose === 'reset' ? 'Save password' : 'Activate account' %></button>
+</form>

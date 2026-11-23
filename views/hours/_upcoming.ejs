@@ -1,0 +1,10 @@
+<table class="hours-list">
+  <tbody>
+    <% days.forEach(d => { %>
+      <tr class="<%= d.closed ? 'closed' : '' %>">
+        <td><%= fmtDate(d.date) %></td>
+        <td><%= d.closed ? 'Closed' : `${fmtTime(d.open)} – ${fmtTime(d.close)}` %><% if (d.note) { %> <span class="muted"><%= d.note %></span><% } %></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>

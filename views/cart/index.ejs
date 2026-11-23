@@ -1,0 +1,78 @@
+<h1>Your cart</h1>
+
+<% if (errors.length) { %>
+  <div class="error-box">
+    <strong>We couldn't place this reservation:</strong>
+    <ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul>
+  </div>
+<% } %>
+
+<% if (!lines.length) { %>
+  <p class="muted">Your cart is empty. <a href="/items">Browse equipment</a> and add what you need.</p>
+<% } else { %>
+  <form method="POST" action="/cart/update">
+    <table>
+      <thead><tr><th>Item</th><th>Qty</th><th>Loan period</th><th></th><th></th></tr></thead>
+      <tbody>
+        <% lines.forEach(({ item, quantity }) => { %>
+          <tr>
+            <td>
+              <% if (item.kind === 'unique' || isStaff) { %><a href="/items/<%= item.id %>"><%= item.name %></a><% } else { %><%= item.name %><% } %>
+              <% if (item.asset_tag) { %><span class="muted"><%= item.asset_tag %></span><% } %>
+            </td>
+            <td>
+              <% if (item.kind === 'bulk') { %>
+                <input type="number" class="qty" name="qty_<%= item.id %>" value="<%= quantity %>" min="0" max="<%= item.quantity %>">
+              <% } else { %>
+                1<input type="hidden" name="qty_<%= item.id %>" value="1">
+              <% } %>
+            </td>
+            <td><%= item.loan_period_hours %> h</td>
+            <td>
+              <% if (item.needs_approval) { %><span class="tag">needs approval</span><% } %>
+              <% if (item.requires_authorization) { %><span class="tag">authorization required</span><% } %>
+            </td>
+            <td><button type="submit" class="link-btn" formaction="/cart/remove/<%= item.id %>">Remove</button></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <button type="submit" class="secondary small">Update quantities</button>
+    <a href="/items" class="btn secondary small">Add more items</a>
+  </form>
+
+  <div class="two-col">
+    <div>
+      <h2>Pickup &amp; return</h2>
+      <form class="stack" method="POST" action="/cart/checkout">
+        <% if (isStaff) { %>
+          <label>Reserve for (borrower's email)
+            <input type="email" name="for_email" value="<%= form.for_email || '' %>" placeholder="Leave blank to reserve for yourself">
+            <span class="muted">Staff reservations are confirmed right away and can be outside the usual hours and loan limits.</span>
+          </label>
+        <% } %>
+        <label>Pickup time
+          <input type="datetime-local" name="pickup_time" step="900" required value="<%= form.pickup_time || '' %>">
+        </label>
+        <label>Return time
+          <input type="datetime-local" name="return_time" step="900" value="<%= form.return_time || '' %>">
+          <span class="muted">Leave blank to keep everything as long as allowed (<%= loanHours %> hours<%= lines.length > 1 ? ', the shortest loan period in your cart' : '' %>). If that lands while we're closed, you can return through the end of the next open day.</span>
+        </label>
+        <label>Notes for staff (optional)
+          <textarea name="notes" rows="2"><%= form.notes || '' %></textarea>
+        </label>
+        <button type="submit">Place reservation</button>
+        <% if (needsApproval.length && !isStaff) { %>
+          <p class="muted">Needs staff approval because it includes: <%= needsApproval.join(', ') %>. You'll get an email when it's reviewed.</p>
+        <% } else { %>
+          <p class="muted">This reservation will be confirmed immediately.</p>
+        <% } %>
+      </form>
+    </div>
+    <div>
+      <h2>Open hours</h2>
+      <%- include('../hours/_upcoming', { days: upcomingHours }) %>
+      <p><a href="/hours">Full calendar &rarr;</a></p>
+    </div>
+  </div>
+<% } %>

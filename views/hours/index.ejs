@@ -1,0 +1,88 @@
+<h1>Checkout center hours</h1>
+<p class="muted">Equipment can only be picked up and returned while the checkout center is open.</p>
+
+<div class="cal-head">
+  <a href="/hours?month=<%= prevMonth %>">&larr;</a>
+  <h2><%= monthLabel %></h2>
+  <a href="/hours?month=<%= nextMonth %>">&rarr;</a>
+</div>
+<table class="calendar">
+  <thead><tr><% ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(d => { %><th><%= d %></th><% }) %></tr></thead>
+  <tbody>
+    <% weeks.forEach(week => { %>
+      <tr>
+        <% week.forEach(c => { %>
+          <% if (!c) { %><td class="empty"></td><% } else { %>
+            <td class="<%= c.closed ? 'closed' : 'open' %> <%= c.isToday ? 'today' : '' %> <%= c.isPast ? 'past' : '' %>">
+              <div class="day"><%= c.day %></div>
+              <div class="hrs"><%= c.closed ? 'Closed' : `${fmtTime(c.open)}–${fmtTime(c.close)}` %></div>
+              <% if (c.note) { %><div class="note"><%= c.note %></div><% } %>
+            </td>
+          <% } %>
+        <% }) %>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<% if (currentUser.role === 'admin') { %>
+  <div class="two-col">
+    <div>
+      <h2>Weekly hours</h2>
+      <form method="POST" action="/hours/weekly">
+        <table>
+          <thead><tr><th>Day</th><th>Opens</th><th>Closes</th><th>Closed</th></tr></thead>
+          <tbody>
+            <% [1, 2, 3, 4, 5, 6, 0].forEach(d => { const w = weekly.find(x => x.weekday === d) || {}; %>
+              <tr>
+                <td><%= WEEKDAYS[d] %></td>
+                <td><input type="time" name="open_<%= d %>" value="<%= w.open_time || '' %>" step="900"></td>
+                <td><input type="time" name="close_<%= d %>" value="<%= w.close_time || '' %>" step="900"></td>
+                <td><input type="checkbox" name="closed_<%= d %>" value="1" <%= !w.open_time ? 'checked' : '' %> aria-label="Closed <%= WEEKDAYS[d] %>"></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <button type="submit">Save weekly hours</button>
+      </form>
+    </div>
+
+    <div>
+      <h2>Closures &amp; special hours</h2>
+      <form class="stack" method="POST" action="/hours/exceptions">
+        <div class="row">
+          <label>From <input type="date" name="start_date" required></label>
+          <label>Through <input type="date" name="end_date"></label>
+        </div>
+        <label class="check"><input type="radio" name="type" value="closed" checked> Closed</label>
+        <label class="check"><input type="radio" name="type" value="hours"> Special hours:</label>
+        <div class="row">
+          <label>Opens <input type="time" name="open_time" step="900"></label>
+          <label>Closes <input type="time" name="close_time" step="900"></label>
+        </div>
+        <label>Note (shown on calendar)
+          <input type="text" name="note" placeholder="e.g. Thanksgiving break">
+        </label>
+        <button type="submit">Add</button>
+      </form>
+
+      <% if (exceptions.length) { %>
+        <table>
+          <tbody>
+            <% exceptions.forEach(e => { %>
+              <tr>
+                <td><%= fmtDate(e.start_date) %><%= e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : '' %></td>
+                <td><%= e.closed ? 'Closed' : `${fmtTime(e.open_time)}–${fmtTime(e.close_time)}` %> <span class="muted"><%= e.note || '' %></span></td>
+                <td>
+                  <form method="POST" action="/hours/exceptions/<%= e.id %>?_method=DELETE" class="inline">
+                    <button type="submit" class="link-btn">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+    </div>
+  </div>
+<% } %>

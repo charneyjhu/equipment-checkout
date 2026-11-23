@@ -1,4 +1,5 @@
--- Equipment checkout system schema
+-- PCM Equipment Checkout schema (version 2). Applied on every boot; all statements
+-- are idempotent. Changes to existing tables go in db/db.js migrations.
 
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -7,13 +8,15 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('admin', 'worker', 'user')) DEFAULT 'user',
   active INTEGER NOT NULL DEFAULT 1,
+  activated_at TEXT,                 -- NULL until the user sets a password via their activation link
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
-  description TEXT
+  description TEXT,
+  staff_only INTEGER NOT NULL DEFAULT 0   -- only visible to workers/admins (e.g. Office)
 );
 
 CREATE TABLE IF NOT EXISTS items (
@@ -23,14 +26,16 @@ CREATE TABLE IF NOT EXISTS items (
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
   description TEXT,
   image_url TEXT,
-  -- status is derived in normal operation but stored for fast lookups / manual overrides
+  -- Only 'available' / 'maintenance' / 'retired' are set now; whether it's out is derived.
   status TEXT NOT NULL CHECK (status IN ('available', 'checked_out', 'reserved', 'maintenance', 'retired')) DEFAULT 'available',
-  requires_authorization INTEGER NOT NULL DEFAULT 0,
-  loan_period_hours INTEGER NOT NULL DEFAULT 72,
+  requires_authorization INTEGER NOT NULL DEFAULT 0,  -- only listed users may borrow
+  needs_approval INTEGER NOT NULL DEFAULT 0,          -- reservations containing it start as pending
+  kind TEXT NOT NULL CHECK (kind IN ('unique', 'bulk')) DEFAULT 'unique',  -- bulk = fungible, counted by quantity
+  quantity INTEGER NOT NULL DEFAULT 1,
+  loan_period_hours INTEGER NOT NULL DEFAULT 48,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Grants a specific user permission to reserve/check out a restricted item.
 CREATE TABLE IF NOT EXISTS item_authorizations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -40,34 +45,80 @@ CREATE TABLE IF NOT EXISTS item_authorizations (
   UNIQUE(item_id, user_id)
 );
 
+-- A reservation is a "cart": one borrower, one pickup/return window, many lines.
+-- IDs are sequential starting at 1001 and are what users see (#1001, /reservations/1001).
+-- Times are local "YYYY-MM-DD HH:MM" strings.
 CREATE TABLE IF NOT EXISTS reservations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  start_time TEXT NOT NULL,
-  end_time TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'denied', 'cancelled', 'fulfilled', 'expired')) DEFAULT 'pending',
+  pickup_time TEXT NOT NULL,
+  return_time TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'confirmed', 'denied', 'cancelled', 'checked_out', 'returned')),
   notes TEXT,
+  staff_notes TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   decided_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  picked_up_at TEXT,
+  checked_out_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  completed_at TEXT,
+  late_notified_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS checkouts (
+CREATE TABLE IF NOT EXISTS reservation_lines (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  reservation_id INTEGER REFERENCES reservations(id) ON DELETE SET NULL,
-  checked_out_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  checkout_time TEXT NOT NULL DEFAULT (datetime('now')),
-  due_time TEXT NOT NULL,
-  return_time TEXT,
-  checked_in_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  condition_out TEXT,
+  reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  returned_at TEXT,
+  returned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
   condition_in TEXT,
-  notes TEXT
+  UNIQUE(reservation_id, item_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_reservations_item ON reservations(item_id, status);
-CREATE INDEX IF NOT EXISTS idx_checkouts_item ON checkouts(item_id, return_time);
+-- Weekly opening pattern; NULL times = closed that weekday (0 = Sunday).
+CREATE TABLE IF NOT EXISTS weekly_hours (
+  weekday INTEGER PRIMARY KEY CHECK (weekday BETWEEN 0 AND 6),
+  open_time TEXT,
+  close_time TEXT
+);
+
+-- Date-range overrides: closures or special hours. Inclusive of both dates.
+CREATE TABLE IF NOT EXISTS hours_exceptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  closed INTEGER NOT NULL DEFAULT 1,
+  open_time TEXT,
+  close_time TEXT,
+  note TEXT
+);
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  purpose TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS email_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  to_addr TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body_text TEXT,
+  body_html TEXT,
+  status TEXT NOT NULL,   -- queued | sent | logged (no SMTP configured) | failed
+  error TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_items_category ON items(category_id);
+CREATE INDEX IF NOT EXISTS idx_res_status ON reservations(status, pickup_time);
+CREATE INDEX IF NOT EXISTS idx_res_user ON reservations(user_id);
+CREATE INDEX IF NOT EXISTS idx_lines_item ON reservation_lines(item_id);
+CREATE INDEX IF NOT EXISTS idx_lines_res ON reservation_lines(reservation_id);

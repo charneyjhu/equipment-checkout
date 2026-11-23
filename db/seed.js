@@ -2,43 +2,51 @@ require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 
-const adminEmail = process.env.ADMIN_EMAIL || 'admin@example.edu';
+const adminEmail = (process.env.ADMIN_EMAIL || 'admin@example.edu').toLowerCase();
 const adminPassword = process.env.ADMIN_PASSWORD || 'change_me_immediately';
 const adminName = process.env.ADMIN_NAME || 'Department Admin';
 
 const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail);
 
 if (existing) {
-  console.log(`Admin account already exists for ${adminEmail} — skipping user creation.`);
+  console.log(`Admin account already exists for ${adminEmail}, skipping user creation.`);
 } else {
   const hash = bcrypt.hashSync(adminPassword, 12);
   db.prepare(
-    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)'
-  ).run(adminName, adminEmail, hash, 'admin');
+    "INSERT INTO users (name, email, password_hash, role, activated_at) VALUES (?, ?, ?, 'admin', datetime('now'))"
+  ).run(adminName, adminEmail, hash);
   console.log(`Created admin account: ${adminEmail}`);
 }
 
-// A few starter categories, only if the table is empty.
-const categoryCount = db.prepare('SELECT COUNT(*) AS n FROM categories').get().n;
-if (categoryCount === 0) {
-  const insertCategory = db.prepare('INSERT INTO categories (name, description) VALUES (?, ?)');
-  const cameras = insertCategory.run('Cameras & Video', 'Cameras, lenses, tripods, video accessories');
-  const audio = insertCategory.run('Audio', 'Recorders, mics, interfaces, cables');
-  const fab = insertCategory.run('Fabrication', 'Laser-cuttable stock, tools, 3D printing supplies');
+// A few starter categories and items, only if there are no items yet.
+const itemCount = db.prepare('SELECT COUNT(*) AS n FROM items').get().n;
+if (itemCount === 0) {
+  const category = (name, description) => {
+    const row = db.prepare('SELECT id FROM categories WHERE name = ?').get(name);
+    if (row) return row.id;
+    return db.prepare('INSERT INTO categories (name, description) VALUES (?, ?)').run(name, description).lastInsertRowid;
+  };
+  const cameras = category('Cameras & Video', 'Cameras, lenses, tripods, video accessories');
+  const audio = category('Audio', 'Recorders, mics, interfaces, cables');
+  const cables = category('Cables & Adapters', 'Cables and adapters by the count');
+  const office = category('Office', 'Office supplies and equipment (staff only)');
 
   const insertItem = db.prepare(`
-    INSERT INTO items (name, asset_tag, category_id, description, status, requires_authorization, loan_period_hours)
-    VALUES (?, ?, ?, ?, 'available', ?, ?)
+    INSERT INTO items (name, asset_tag, category_id, description, requires_authorization, needs_approval, kind, quantity, loan_period_hours)
+    VALUES (@name, @tag, @cat, @desc, @auth, @approval, @kind, @qty, 48)
   `);
-  insertItem.run('Sony A7 IV Body', 'CAM-001', cameras.lastInsertRowid, 'Mirrorless camera body, includes battery + charger', 1, 72);
-  insertItem.run('Zoom H6 Recorder', 'AUD-001', audio.lastInsertRowid, '6-track portable field recorder', 0, 48);
-  insertItem.run('Manfrotto Tripod', 'CAM-010', cameras.lastInsertRowid, 'Fluid head video tripod', 0, 72);
-  insertItem.run('Shure SM7B Mic', 'AUD-010', audio.lastInsertRowid, 'Dynamic broadcast microphone', 0, 48);
-  insertItem.run('Glowforge Laser Access Kit', 'FAB-001', fab.lastInsertRowid, 'Supervised laser cutter access badge + safety kit', 1, 24);
+  const item = (o) => insertItem.run({ tag: null, desc: null, auth: 0, approval: 0, kind: 'unique', qty: 1, ...o });
+  item({ name: 'Sony A7 IV Body', tag: 'CAM-001', cat: cameras, desc: 'Mirrorless camera body, includes battery + charger', auth: 1, approval: 1 });
+  item({ name: 'Zoom H6 Recorder', tag: 'AUD-001', cat: audio, desc: '6-track portable field recorder' });
+  item({ name: 'Manfrotto Tripod', tag: 'CAM-010', cat: cameras, desc: 'Fluid head video tripod' });
+  item({ name: 'Shure SM7B Mic', tag: 'AUD-010', cat: audio, desc: 'Dynamic broadcast microphone' });
+  item({ name: 'XLR Cable, Long (25 ft)', cat: cables, kind: 'bulk', qty: 20 });
+  item({ name: 'XLR Cable, Short (10 ft)', cat: cables, kind: 'bulk', qty: 30 });
+  item({ name: 'Label Maker', cat: office, desc: 'Brother P-touch' });
 
   console.log('Seeded starter categories and sample items.');
 } else {
-  console.log('Categories already exist — skipping sample item seeding.');
+  console.log('Items already exist, skipping sample item seeding.');
 }
 
 console.log('Seed complete.');

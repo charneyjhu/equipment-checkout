@@ -1,0 +1,15 @@
+<h1>Reservations</h1>
+
+<div class="filters">
+  <% [['active', 'Active'], ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['checked_out', 'Checked out'], ['returned', 'Returned'], ['cancelled', 'Cancelled / denied'], ['all', 'All']].forEach(([key, label]) => { %>
+    <a class="<%= filter === key ? 'active' : '' %>" href="/reservations?status=<%= key %><%= q ? `&q=${encodeURIComponent(q)}` : '' %>"><%= label %></a>
+  <% }) %>
+</div>
+
+<form method="GET" action="/reservations" class="search">
+  <input type="hidden" name="status" value="<%= filter %>">
+  <input type="search" name="q" value="<%= q %>" placeholder="Search by #, name, or email">
+  <button type="submit" class="small">Search</button>
+</form>
+
+<%- include('_table', { rows, showUser: true }) %>

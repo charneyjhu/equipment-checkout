@@ -3,7 +3,7 @@ function loadUser(db) {
   return (req, res, next) => {
     if (req.session && req.session.userId) {
       const user = db
-        .prepare('SELECT id, name, email, role, active FROM users WHERE id = ?')
+        .prepare('SELECT id, name, email, role, active, activated_at FROM users WHERE id = ?')
         .get(req.session.userId);
       if (user && user.active) {
         req.user = user;
@@ -44,4 +44,11 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { loadUser, requireAuth, requireRole };
+const isStaff = (user) => !!user && (user.role === 'admin' || user.role === 'worker');
+
+// Stores a one-shot message shown at the top of the next page.
+function flash(req, msg, type = 'ok') {
+  req.session.flash = { type, msg: Array.isArray(msg) ? msg.join(' ') : msg };
+}
+
+module.exports = { loadUser, requireAuth, requireRole, isStaff, flash };

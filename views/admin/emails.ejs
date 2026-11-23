@@ -1,0 +1,26 @@
+<h1>Email log</h1>
+
+<% if (!smtpConfigured) { %>
+  <div class="note-box">
+    <strong>Email isn't connected yet.</strong> Messages are recorded here but not actually sent.
+    Add the <code>SMTP_*</code> settings to <code>.env</code> and restart the app to start delivering them.
+  </div>
+<% } %>
+
+<table>
+  <thead><tr><th>When</th><th>To</th><th>Subject</th><th>Status</th></tr></thead>
+  <tbody>
+    <% emails.forEach(e => { %>
+      <tr>
+        <td class="nowrap"><%= fmt(e.created_at) %></td>
+        <td><%= e.to_addr %></td>
+        <td><a href="/admin/emails/<%= e.id %>"><%= e.subject %></a></td>
+        <td><span class="badge email-<%= e.status %>"><%= e.status === 'logged' ? 'not sent' : e.status %></span>
+          <% if (e.error) { %><span class="muted"><%= e.error %></span><% } %></td>
+      </tr>
+    <% }) %>
+    <% if (!emails.length) { %>
+      <tr><td colspan="4" class="muted">No emails yet.</td></tr>
+    <% } %>
+  </tbody>
+</table>

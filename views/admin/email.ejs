@@ -1,0 +1,14 @@
+<p><a href="/admin/emails">&larr; Email log</a></p>
+<h1><%= email.subject %></h1>
+<p class="muted">To <%= email.to_addr %> · <%= fmt(email.created_at) %> · <%= email.status === 'logged' ? 'not sent (SMTP not configured)' : email.status %>
+  <% if (email.error) { %> · <%= email.error %><% } %></p>
+
+<div class="card">
+  <!-- Rendered in a sandboxed frame so the email's HTML can't affect this page. -->
+  <iframe class="email-frame" sandbox srcdoc="<%= email.body_html %>"></iframe>
+</div>
+
+<details>
+  <summary>Plain-text version</summary>
+  <pre class="pre"><%= email.body_text %></pre>
+</details>

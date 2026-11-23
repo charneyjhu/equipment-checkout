@@ -8,8 +8,66 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-// Apply schema on every boot; CREATE TABLE IF NOT EXISTS makes this safe/idempotent.
+const SCHEMA_VERSION = 2;
+
+const tableExists = (name) =>
+  !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
+const addColumn = (table, col, def) => {
+  if (!hasColumn(table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+};
+
+// ---- Migration from the original (v1) schema ----
+const version = db.pragma('user_version', { simple: true });
+if (version < 2 && tableExists('users')) {
+  // Snapshot before changing anything.
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backup = path.join(path.dirname(DB_PATH), `backup-before-v2-${stamp}.sqlite3`);
+  db.exec(`VACUUM INTO '${backup.replace(/'/g, "''")}'`);
+  console.log(`Migrating database to v2 (backup saved to ${backup})`);
+
+  db.transaction(() => {
+    addColumn('users', 'activated_at', 'TEXT');
+    db.exec('UPDATE users SET activated_at = created_at WHERE activated_at IS NULL');
+
+    addColumn('categories', 'staff_only', 'INTEGER NOT NULL DEFAULT 0');
+
+    addColumn('items', 'needs_approval', 'INTEGER NOT NULL DEFAULT 0');
+    addColumn('items', 'kind', "TEXT NOT NULL DEFAULT 'unique'");
+    addColumn('items', 'quantity', 'INTEGER NOT NULL DEFAULT 1');
+    db.exec("UPDATE items SET status = 'available' WHERE status IN ('checked_out', 'reserved')");
+
+    // v1 reservations were one item each and checkouts were separate; both are
+    // replaced by multi-item reservations. (Old rows are kept in the backup.)
+    if (tableExists('reservations') && hasColumn('reservations', 'item_id')) {
+      db.exec('DROP TABLE IF EXISTS checkouts');
+      db.exec('DROP TABLE reservations');
+    }
+  })();
+}
+
 const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
 db.exec(schema);
+
+// Reservation numbers start at 1001.
+if (!db.prepare("SELECT 1 FROM sqlite_sequence WHERE name = 'reservations'").get()) {
+  db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ('reservations', 1000)").run();
+}
+
+// Default hours (Mon–Fri 7–9 PM) the first time, so reservations work out of the box.
+if (db.prepare('SELECT COUNT(*) AS n FROM weekly_hours').get().n === 0) {
+  const ins = db.prepare('INSERT INTO weekly_hours (weekday, open_time, close_time) VALUES (?, ?, ?)');
+  const weekday = (d) => d >= 1 && d <= 5;
+  for (let d = 0; d < 7; d++) ins.run(d, weekday(d) ? '19:00' : null, weekday(d) ? '21:00' : null);
+}
+
+// Staff-only Office category.
+if (!db.prepare("SELECT 1 FROM categories WHERE name = 'Office'").get()) {
+  db.prepare(
+    "INSERT INTO categories (name, description, staff_only) VALUES ('Office', 'Office supplies and equipment (staff only)', 1)"
+  ).run();
+}
+
+db.pragma(`user_version = ${SCHEMA_VERSION}`);
 
 module.exports = db;

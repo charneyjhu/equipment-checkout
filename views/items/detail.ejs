@@ -1,70 +1,77 @@
-<p><a href="/items">&larr; All equipment</a></p>
+<p><a href="/items<%= item.category_id ? `?category=${item.category_id}` : '' %>">&larr; Equipment</a></p>
 <h1><%= item.name %></h1>
-<p class="muted"><%= item.category_name || 'Uncategorized' %><% if (item.asset_tag) { %> · Asset tag <%= item.asset_tag %><% } %></p>
+<p class="muted">
+  <%= item.category_name || 'Uncategorized' %><% if (item.staff_only) { %> (staff only)<% } %>
+  <% if (item.asset_tag) { %> · Asset tag <%= item.asset_tag %><% } %>
+  <% if (item.kind === 'bulk') { %> · Counted item, <%= item.quantity %> total<% } %>
+  · Loan period <%= item.loan_period_hours %> hours
+</p>
 
-<p><span class="badge <%= status %>"><%= status.replace('_',' ') %></span>
-  <% if (item.requires_authorization) { %> <span class="muted">· requires authorization</span><% } %></p>
+<p>
+  <% if (item.kind === 'bulk') { %>
+    <span class="badge <%= item.available_now > 0 ? 'available' : 'checked_out' %>"><%= item.available_now %> of <%= item.quantity %> on shelf</span>
+  <% } else { %>
+    <span class="badge <%= item.effective_status %>"><%= item.effective_status.replace('_', ' ') %></span>
+  <% } %>
+  <% if (item.requires_authorization) { %><span class="tag">authorization required</span><% } %>
+  <% if (item.needs_approval) { %><span class="tag">needs approval</span><% } %>
+</p>
 
 <% if (item.description) { %><p><%= item.description %></p><% } %>
-
-<% if (active) { %>
-  <div class="card">
-    <strong>Currently checked out</strong> to <%= active.borrower_name %>,
-    due <%= active.due_time %>.
-  </div>
-<% } %>
 
 <% if (currentUser.role === 'admin') { %>
   <p>
     <a class="btn secondary" href="/items/<%= item.id %>/edit">Edit item</a>
+    <% if (item.status !== 'retired') { %>
     <form class="inline" method="POST" action="/items/<%= item.id %>?_method=DELETE"
-          onsubmit="return confirm('Retire this item? It will be hidden from active circulation but its history is kept.');">
+          onsubmit="return confirm('Retire this item? It will be hidden from circulation but its history is kept.');">
       <button type="submit" class="btn danger">Retire item</button>
     </form>
+    <% } %>
   </p>
 <% } %>
 
-<h2>Upcoming reservations</h2>
-<% if (reservations.length === 0) { %>
-  <p class="muted">No upcoming reservations.</p>
+<div class="card">
+  <% if (!authorized) { %>
+    <p class="muted">This item requires authorization. Ask the checkout center to grant you access before you can reserve it.</p>
+  <% } else if (item.status === 'maintenance' || item.status === 'retired') { %>
+    <p class="muted">This item is not currently available for reservation.</p>
+  <% } else if (inCart && item.kind === 'unique') { %>
+    <p>This item is in your cart. <a href="/cart">Go to cart &rarr;</a></p>
+  <% } else { %>
+    <form method="POST" action="/cart/add" class="add-form">
+      <input type="hidden" name="item_id" value="<%= item.id %>">
+      <% if (item.kind === 'bulk') { %>
+        <input type="number" name="quantity" value="1" min="1" max="<%= item.quantity %>" class="qty" aria-label="Quantity">
+      <% } %>
+      <button type="submit">Add to cart</button>
+    </form>
+    <p class="muted">Add everything you need to your cart, then choose a pickup time on the cart page.</p>
+  <% } %>
+</div>
+
+<h2>Upcoming bookings</h2>
+<% if (bookings.length === 0) { %>
+  <p class="muted">No upcoming bookings.</p>
 <% } else { %>
   <table>
-    <thead><tr><th>Who</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+    <thead><tr><th>Reservation</th><% if (item.kind === 'bulk') { %><th>Qty</th><% } %><th>Pickup</th><th>Return</th><th>Status</th></tr></thead>
     <tbody>
-      <% reservations.forEach(r => { %>
+      <% bookings.forEach(b => { %>
         <tr>
-          <td><%= currentUser.role === 'user' ? (r.user_id === currentUser.id ? 'You' : 'Reserved') : r.user_name %></td>
-          <td><%= r.start_time %></td>
-          <td><%= r.end_time %></td>
-          <td><span class="badge <%= r.status %>"><%= r.status %></span></td>
+          <td>
+            <% if (isStaff) { %><a href="/reservations/<%= b.id %>">#<%= b.id %></a> <%= b.user_name %>
+            <% } else if (b.user_id === currentUser.id) { %><a href="/reservations/<%= b.id %>">#<%= b.id %> (you)</a>
+            <% } else { %>Reserved<% } %>
+          </td>
+          <% if (item.kind === 'bulk') { %><td><%= b.quantity %></td><% } %>
+          <td><%= fmt(b.pickup_time) %></td>
+          <td><%= fmt(b.return_time) %></td>
+          <td><span class="badge <%= b.status %>"><%= b.status.replace('_', ' ') %></span></td>
         </tr>
       <% }) %>
     </tbody>
   </table>
-<% } %>
-
-<h2>Reserve this item</h2>
-<% if (typeof reservationError !== 'undefined' && reservationError) { %>
-  <div class="error-box"><%= reservationError %></div>
-<% } %>
-<% if (!authorized) { %>
-  <p class="muted">This item requires authorization. Ask an admin to grant you access before you can reserve it.</p>
-<% } else if (item.status === 'maintenance' || item.status === 'retired') { %>
-  <p class="muted">This item is not currently available for reservation.</p>
-<% } else { %>
-  <form class="stack" method="POST" action="/items/<%= item.id %>/reservations">
-    <label>Start time
-      <input type="datetime-local" name="start_time" required>
-    </label>
-    <label>End time
-      <input type="datetime-local" name="end_time" required>
-    </label>
-    <label>Notes (optional)
-      <textarea name="notes" rows="2"></textarea>
-    </label>
-    <button type="submit">Request reservation</button>
-  </form>
-  <p class="muted">Reservation requests are reviewed by staff before approval.</p>
 <% } %>
 
 <% if (currentUser.role === 'admin' && item.requires_authorization) { %>
@@ -90,7 +97,7 @@
   </table>
   <form class="stack" method="POST" action="/items/<%= item.id %>/authorizations">
     <label>Grant access by email
-      <input type="email" name="email" required placeholder="user@example.edu">
+      <input type="email" name="email" required placeholder="user@jhu.edu">
     </label>
     <button type="submit">Grant access</button>
   </form>
