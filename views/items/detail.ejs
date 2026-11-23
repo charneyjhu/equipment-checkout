@@ -1,0 +1,97 @@
+<p><a href="/items">&larr; All equipment</a></p>
+<h1><%= item.name %></h1>
+<p class="muted"><%= item.category_name || 'Uncategorized' %><% if (item.asset_tag) { %> · Asset tag <%= item.asset_tag %><% } %></p>
+
+<p><span class="badge <%= status %>"><%= status.replace('_',' ') %></span>
+  <% if (item.requires_authorization) { %> <span class="muted">· requires authorization</span><% } %></p>
+
+<% if (item.description) { %><p><%= item.description %></p><% } %>
+
+<% if (active) { %>
+  <div class="card">
+    <strong>Currently checked out</strong> to <%= active.borrower_name %>,
+    due <%= active.due_time %>.
+  </div>
+<% } %>
+
+<% if (currentUser.role === 'admin') { %>
+  <p>
+    <a class="btn secondary" href="/items/<%= item.id %>/edit">Edit item</a>
+    <form class="inline" method="POST" action="/items/<%= item.id %>?_method=DELETE"
+          onsubmit="return confirm('Retire this item? It will be hidden from active circulation but its history is kept.');">
+      <button type="submit" class="btn danger">Retire item</button>
+    </form>
+  </p>
+<% } %>
+
+<h2>Upcoming reservations</h2>
+<% if (reservations.length === 0) { %>
+  <p class="muted">No upcoming reservations.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Who</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+    <tbody>
+      <% reservations.forEach(r => { %>
+        <tr>
+          <td><%= currentUser.role === 'user' ? (r.user_id === currentUser.id ? 'You' : 'Reserved') : r.user_name %></td>
+          <td><%= r.start_time %></td>
+          <td><%= r.end_time %></td>
+          <td><span class="badge <%= r.status %>"><%= r.status %></span></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+
+<h2>Reserve this item</h2>
+<% if (typeof reservationError !== 'undefined' && reservationError) { %>
+  <div class="error-box"><%= reservationError %></div>
+<% } %>
+<% if (!authorized) { %>
+  <p class="muted">This item requires authorization. Ask an admin to grant you access before you can reserve it.</p>
+<% } else if (item.status === 'maintenance' || item.status === 'retired') { %>
+  <p class="muted">This item is not currently available for reservation.</p>
+<% } else { %>
+  <form class="stack" method="POST" action="/items/<%= item.id %>/reservations">
+    <label>Start time
+      <input type="datetime-local" name="start_time" required>
+    </label>
+    <label>End time
+      <input type="datetime-local" name="end_time" required>
+    </label>
+    <label>Notes (optional)
+      <textarea name="notes" rows="2"></textarea>
+    </label>
+    <button type="submit">Request reservation</button>
+  </form>
+  <p class="muted">Reservation requests are reviewed by staff before approval.</p>
+<% } %>
+
+<% if (currentUser.role === 'admin' && item.requires_authorization) { %>
+  <h2>Authorized users</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Email</th><th></th></tr></thead>
+    <tbody>
+      <% authorizedUsers.forEach(u => { %>
+        <tr>
+          <td><%= u.name %></td>
+          <td><%= u.email %></td>
+          <td>
+            <form method="POST" action="/items/<%= item.id %>/authorizations/<%= u.id %>?_method=DELETE" class="inline">
+              <button type="submit" class="link-btn">Revoke</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (authorizedUsers.length === 0) { %>
+        <tr><td colspan="3" class="muted">No one authorized yet.</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+  <form class="stack" method="POST" action="/items/<%= item.id %>/authorizations">
+    <label>Grant access by email
+      <input type="email" name="email" required placeholder="user@example.edu">
+    </label>
+    <button type="submit">Grant access</button>
+  </form>
+<% } %>

@@ -1,0 +1,15 @@
+<h1>Log in</h1>
+
+<% if (error) { %>
+  <div class="error-box"><%= error %></div>
+<% } %>
+
+<form class="stack" method="POST" action="/login">
+  <label>Email
+    <input type="email" name="email" required autofocus>
+  </label>
+  <label>Password
+    <input type="password" name="password" required>
+  </label>
+  <button type="submit">Log in</button>
+</form>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> · Equipment Checkout</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <% if (typeof currentUser !== 'undefined' && currentUser) { %>
+  <header class="topbar">
+    <a class="brand" href="/items">Equipment Checkout</a>
+    <nav>
+      <a href="/items">Browse</a>
+      <a href="/my/reservations">My Reservations</a>
+      <% if (currentUser.role === 'admin' || currentUser.role === 'worker') { %>
+        <a href="/desk">Checkout Desk</a>
+        <a href="/reservations/queue">Reservation Queue</a>
+        <a href="/checkouts/history">History</a>
+      <% } %>
+      <% if (currentUser.role === 'admin') { %>
+        <a href="/admin/users">Users</a>
+        <a href="/admin/categories">Categories</a>
+        <a href="/items/new">Add Item</a>
+      <% } %>
+    </nav>
+    <div class="who">
+      <span><%= currentUser.name %> <em>(<%= currentUser.role %>)</em></span>
+      <form action="/logout" method="POST" class="inline">
+        <button type="submit" class="link-btn">Log out</button>
+      </form>
+    </div>
+  </header>
+  <% } %>
+  <main class="container">
+    <%- body %>
+  </main>
+</body>
+</html>

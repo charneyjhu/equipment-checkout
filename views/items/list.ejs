@@ -1,0 +1,22 @@
+<h1>Equipment</h1>
+
+<div class="filters">
+  <a href="/items">All</a>
+  <% categories.forEach(c => { %>
+    <a href="/items?category=<%= c.id %>"><%= c.name %></a>
+  <% }) %>
+</div>
+
+<div class="item-grid">
+  <% items.forEach(item => { %>
+    <div class="card">
+      <a class="title" href="/items/<%= item.id %>"><%= item.name %></a>
+      <div class="muted"><%= item.category_name || 'Uncategorized' %><% if (item.asset_tag) { %> · <%= item.asset_tag %><% } %></div>
+      <p><span class="badge <%= item.effective_status %>"><%= item.effective_status.replace('_',' ') %></span>
+        <% if (item.requires_authorization) { %> <span class="muted">· requires authorization</span><% } %></p>
+    </div>
+  <% }) %>
+  <% if (items.length === 0) { %>
+    <p class="muted">No items in this category yet.</p>
+  <% } %>
+</div>

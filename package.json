@@ -1,0 +1,25 @@
+{
+  "name": "equipment-checkout",
+  "version": "1.0.0",
+  "description": "Circulating equipment checkout system with admin/worker/user roles",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node db/seed.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "bcryptjs": "^2.4.3",
+    "connect-sqlite3": "^0.9.13",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "express-ejs-layouts": "^2.5.1",
+    "express-session": "^1.18.0",
+    "method-override": "^3.0.0"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true,
+    "sqlite3@5.1.7": true
+  }
+}

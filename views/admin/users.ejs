@@ -1,0 +1,54 @@
+<h1>Manage users</h1>
+
+<% if (error) { %>
+  <div class="error-box"><%= error %></div>
+<% } %>
+
+<table>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+    <% users.forEach(u => { %>
+      <tr>
+        <td><%= u.name %></td>
+        <td><%= u.email %></td>
+        <td>
+          <form method="POST" action="/admin/users/<%= u.id %>/role?_method=PUT" class="inline">
+            <select name="role" onchange="this.form.submit()" style="width:auto">
+              <% ['admin','worker','user'].forEach(r => { %>
+                <option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= r %></option>
+              <% }) %>
+            </select>
+          </form>
+        </td>
+        <td><%= u.active ? 'Yes' : 'No' %></td>
+        <td>
+          <form method="POST" action="/admin/users/<%= u.id %>/toggle-active?_method=PUT" class="inline">
+            <button type="submit" class="link-btn"><%= u.active ? 'Deactivate' : 'Reactivate' %></button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>Add a user</h2>
+<form class="stack" method="POST" action="/admin/users">
+  <label>Name
+    <input type="text" name="name" required>
+  </label>
+  <label>Email
+    <input type="email" name="email" required>
+  </label>
+  <label>Temporary password
+    <input type="text" name="password" required>
+  </label>
+  <label>Role
+    <select name="role">
+      <option value="user">user</option>
+      <option value="worker">worker</option>
+      <option value="admin">admin</option>
+    </select>
+  </label>
+  <button type="submit">Add user</button>
+</form>
+<p class="muted">There's no self-registration by design — accounts are created here so roles and authorizations stay controlled.</p>

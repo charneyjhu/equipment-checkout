@@ -1,0 +1,64 @@
+<h1>Checkout desk</h1>
+
+<h2>Currently checked out</h2>
+<% if (outNow.length === 0) { %>
+  <p class="muted">Nothing checked out right now.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Item</th><th>Borrower</th><th>Due</th><th></th></tr></thead>
+    <tbody>
+      <% outNow.forEach(c => { %>
+        <tr>
+          <td><%= c.item_name %> <span class="muted"><%= c.asset_tag || '' %></span></td>
+          <td><%= c.borrower_name %></td>
+          <td><%= c.due_time %></td>
+          <td>
+            <form method="POST" action="/checkouts/<%= c.id %>/checkin" class="inline">
+              <input type="text" name="condition_in" placeholder="Condition notes (optional)" style="width:160px">
+              <button type="submit">Check in</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+
+<% if (dueForFulfillment.length > 0) { %>
+  <h2>Reservations starting soon</h2>
+  <table>
+    <thead><tr><th>Item</th><th>User</th><th>Start</th><th>End</th></tr></thead>
+    <tbody>
+      <% dueForFulfillment.forEach(r => { %>
+        <tr>
+          <td><%= r.item_name %></td>
+          <td><%= r.user_name %></td>
+          <td><%= r.start_time %></td>
+          <td><%= r.end_time %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <p class="muted">Use the form below with the reservation's item and the user's email to fulfill it as a checkout.</p>
+<% } %>
+
+<h2>Check out an item</h2>
+<form class="stack" method="POST" action="/checkouts">
+  <label>Item
+    <select name="item_id" required>
+      <% availableItems.forEach(i => { %>
+        <option value="<%= i.id %>"><%= i.name %><% if (i.asset_tag) { %> (<%= i.asset_tag %>)<% } %><% if (i.requires_authorization) { %> — requires authorization<% } %></option>
+      <% }) %>
+    </select>
+  </label>
+  <label>Borrower email
+    <input type="email" name="user_email" required placeholder="user@example.edu">
+  </label>
+  <label>Reservation ID (optional, to mark it fulfilled)
+    <input type="number" name="reservation_id">
+  </label>
+  <label>Condition notes (optional)
+    <input type="text" name="condition_out">
+  </label>
+  <button type="submit">Check out</button>
+</form>

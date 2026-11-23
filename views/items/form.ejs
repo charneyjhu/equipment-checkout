@@ -1,0 +1,44 @@
+<h1><%= item ? 'Edit item' : 'Add item' %></h1>
+
+<% if (error) { %>
+  <div class="error-box"><%= error %></div>
+<% } %>
+
+<form class="stack" method="POST" action="<%= item ? `/items/${item.id}?_method=PUT` : '/items' %>">
+  <label>Name
+    <input type="text" name="name" required value="<%= item ? item.name : '' %>">
+  </label>
+  <label>Asset tag
+    <input type="text" name="asset_tag" value="<%= item && item.asset_tag ? item.asset_tag : '' %>">
+  </label>
+  <label>Category
+    <select name="category_id">
+      <option value="">Uncategorized</option>
+      <% categories.forEach(c => { %>
+        <option value="<%= c.id %>" <%= item && item.category_id === c.id ? 'selected' : '' %>><%= c.name %></option>
+      <% }) %>
+    </select>
+  </label>
+  <label>Description
+    <textarea name="description" rows="3"><%= item && item.description ? item.description : '' %></textarea>
+  </label>
+  <label>Loan period (hours)
+    <input type="number" name="loan_period_hours" value="<%= item ? item.loan_period_hours : 72 %>" min="1">
+  </label>
+  <label>
+    <input type="checkbox" name="requires_authorization" value="1" style="width:auto"
+      <%= item && item.requires_authorization ? 'checked' : '' %>>
+    Requires authorization to reserve/borrow
+  </label>
+  <% if (item) { %>
+    <label>Status
+      <select name="status">
+        <% ['available','checked_out','maintenance','retired'].forEach(s => { %>
+          <option value="<%= s %>" <%= item.status === s ? 'selected' : '' %>><%= s.replace('_',' ') %></option>
+        <% }) %>
+      </select>
+      <span class="muted">Checked-out status is normally set automatically by the checkout desk — only change this manually to correct a mistake.</span>
+    </label>
+  <% } %>
+  <button type="submit"><%= item ? 'Save changes' : 'Add item' %></button>
+</form>
