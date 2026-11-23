@@ -3,7 +3,7 @@ function loadUser(db) {
   return (req, res, next) => {
     if (req.session && req.session.userId) {
       const user = db
-        .prepare('SELECT id, name, email, role, active, activated_at FROM users WHERE id = ?')
+        .prepare('SELECT id, name, email, role, active, activated_at, time_format, theme FROM users WHERE id = ?')
         .get(req.session.userId);
       if (user && user.active) {
         req.user = user;

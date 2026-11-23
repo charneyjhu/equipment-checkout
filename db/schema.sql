@@ -1,4 +1,4 @@
--- PCM Equipment Checkout schema (version 2). Applied on every boot; all statements
+-- PCM Equipment Checkout schema (version 3). Applied on every boot; all statements
 -- are idempotent. Changes to existing tables go in db/db.js migrations.
 
 CREATE TABLE IF NOT EXISTS users (
@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL CHECK (role IN ('admin', 'worker', 'user')) DEFAULT 'user',
   active INTEGER NOT NULL DEFAULT 1,
   activated_at TEXT,                 -- NULL until the user sets a password via their activation link
+  time_format TEXT NOT NULL DEFAULT '12' CHECK (time_format IN ('12', '24')),
+  theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('system', 'light', 'dark')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

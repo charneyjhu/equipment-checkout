@@ -1,0 +1,5 @@
+<%# Quarter-hour clock select. Locals: name, value ('HH:MM' or empty), label (aria). %>
+<select name="<%= name %>" aria-label="<%= label %>">
+  <option value="">—</option>
+  <% SLOTS.forEach(s => { %><option value="<%= s %>" <%= s === (value || '').slice(0, 5) ? 'selected' : '' %>><%= fmtTime(s) %></option><% }) %>
+</select>

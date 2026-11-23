@@ -42,8 +42,10 @@ module.exports = function (db, { availability, hours }) {
       loanHours,
       needsApproval: lines.filter((l) => l.item.needs_approval).map((l) => l.item.name),
       upcomingHours: hours.upcoming(14),
+      sessions: hours.sessionMap(),
       errors,
-      form,
+      // Re-fill the pickers after a validation error.
+      form: { ...form, pickup: time.fromBody(form, 'pickup_time'), ret: time.fromBody(form, 'return_time') },
     });
   }
 
@@ -127,11 +129,12 @@ module.exports = function (db, { availability, hours }) {
 
     const loanHours = Math.min(...lines.map((l) => l.item.loan_period_hours));
     const t = validateTimes({
-      pickupStr: req.body.pickup_time,
-      returnStr: req.body.return_time,
+      pickupStr: time.fromBody(req.body, 'pickup_time'),
+      returnStr: time.fromBody(req.body, 'return_time'),
       loanHours,
       staff,
       hours,
+      h24: req.user.time_format === '24',
     });
     errors.push(...t.errors);
     if (!t.errors.length) {

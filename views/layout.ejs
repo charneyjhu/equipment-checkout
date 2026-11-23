@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"<% if (theme !== 'system') { %> data-theme="<%= theme %>"<% } %>>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,7 +29,7 @@
       <% } %>
     </nav>
     <div class="who">
-      <a href="/account/password" title="Change password"><%= currentUser.name %></a> <em>(<%= currentUser.role %>)</em>
+      <a href="/account" title="Settings"><%= currentUser.name %></a> <em>(<%= currentUser.role %>)</em>
       <form action="/logout" method="POST" class="inline">
         <button type="submit" class="link-btn">Log out</button>
       </form>

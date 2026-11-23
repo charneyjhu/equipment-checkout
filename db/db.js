@@ -8,7 +8,7 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const tableExists = (name) =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -44,6 +44,12 @@ if (version < 2 && tableExists('users')) {
       db.exec('DROP TABLE reservations');
     }
   })();
+}
+
+// v3: per-user display preferences.
+if (db.pragma('user_version', { simple: true }) < 3 && tableExists('users')) {
+  addColumn('users', 'time_format', "TEXT NOT NULL DEFAULT '12'");
+  addColumn('users', 'theme', "TEXT NOT NULL DEFAULT 'system'");
 }
 
 const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');

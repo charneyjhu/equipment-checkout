@@ -1,0 +1,14 @@
+<%#
+  Date + quarter-hour time picker. Submits <name>_date and <name>_clock.
+  Locals: name, value (stored or input-format time, may be empty), mode ('pickup' | 'return'),
+          allowBlank (bool), blankLabel (text for the empty time option).
+  public/js/picker.js narrows the time list to the chosen day's open hours.
+%>
+<% const v = value ? toInput(value) : ''; const vd = v.slice(0, 10); const vc = v.slice(11, 16); const blank = allowBlank ? blankLabel : 'Time…'; %>
+<span class="dt" data-mode="<%= mode %>" data-blank="<%= blank %>">
+  <input type="date" name="<%= name %>_date" value="<%= vd %>" <%= allowBlank ? '' : 'required' %> <% if (!isStaff) { %>min="<%= new Date().toLocaleDateString('en-CA') %>"<% } %> aria-label="<%= mode === 'pickup' ? 'Pickup' : 'Return' %> date">
+  <select name="<%= name %>_clock" <%= allowBlank ? '' : 'required' %> aria-label="<%= mode === 'pickup' ? 'Pickup' : 'Return' %> time">
+    <option value=""><%= blank %></option>
+    <% SLOTS.forEach(s => { %><option value="<%= s %>" <%= s === vc ? 'selected' : '' %>><%= fmtTime(s) %></option><% }) %>
+  </select>
+</span>

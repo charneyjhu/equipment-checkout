@@ -1,0 +1,3 @@
+<%# Data for public/js/picker.js. Locals: sessions, loanHours. %>
+<script>window.PCM_PICKER = <%- JSON.stringify({ sessions, loanHours, h24, staff: isStaff }).replace(/</g, '\\u003c') %>;</script>
+<script src="/js/picker.js" defer></script>

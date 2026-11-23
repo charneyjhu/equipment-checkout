@@ -66,14 +66,17 @@
   <div class="two-col">
     <form class="stack" method="POST" action="/reservations/<%= r.id %>/edit">
       <% if (r.status !== 'checked_out') { %>
-        <label>Pickup time
-          <input type="datetime-local" name="pickup_time" step="900" required value="<%= toInput(r.pickup_time) %>">
-        </label>
+        <div class="field">
+          <span class="field-label">Pickup</span>
+          <%- include('../partials/_dt', { name: 'pickup_time', value: r.pickup_time, mode: 'pickup', allowBlank: false, blankLabel: '' }) %>
+        </div>
+        <p class="due" data-due aria-live="polite"></p>
       <% } %>
-      <label>Return time
-        <input type="datetime-local" name="return_time" step="900" value="<%= toInput(r.return_time) %>">
-        <span class="muted">Loan period <%= loanHours %> hours. With the current pickup time, the latest return is <%= fmt(latest) %>. Leave blank to use the latest allowed.</span>
-      </label>
+      <div class="field">
+        <span class="field-label">Return</span>
+        <%- include('../partials/_dt', { name: 'return_time', value: r.status === 'checked_out' || r.return_time !== latest ? r.return_time : '', mode: 'return', allowBlank: true, blankLabel: 'Due time' }) %>
+        <span class="muted">Loan period <%= loanHours %> hours<% if (r.status === 'checked_out') { %>; currently due <%= fmt(r.return_time) %><% } %>. "Due time" keeps the items as long as allowed.</span>
+      </div>
       <button type="submit">Save changes</button>
       <% if (!isStaff && r.lines.some(l => l.needs_approval) && r.status === 'confirmed') { %>
         <p class="muted">Changing the time sends this reservation back for staff approval.</p>
@@ -84,6 +87,7 @@
       <%- include('../hours/_upcoming', { days: upcomingHours.slice(0, 10) }) %>
     </div>
   </div>
+  <%- include('../partials/_picker_config', { sessions, loanHours }) %>
 <% } %>
 
 <% if (canCancel) { %>

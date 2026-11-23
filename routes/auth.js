@@ -84,14 +84,24 @@ module.exports = function (db) {
     });
   });
 
-  // ---- Change password (logged in) ----
-  router.get('/account/password', requireAuth, (req, res) => {
-    res.render('account/password', { title: 'Change password', error: null });
+  // ---- Account settings: display preferences + change password ----
+  router.get('/account', requireAuth, (req, res) => {
+    res.render('account/settings', { title: 'Settings', error: null });
+  });
+
+  router.get('/account/password', requireAuth, (req, res) => res.redirect('/account'));
+
+  router.post('/account/preferences', requireAuth, (req, res) => {
+    const timeFormat = req.body.time_format === '24' ? '24' : '12';
+    const theme = ['system', 'light', 'dark'].includes(req.body.theme) ? req.body.theme : 'system';
+    db.prepare('UPDATE users SET time_format = ?, theme = ? WHERE id = ?').run(timeFormat, theme, req.user.id);
+    flash(req, 'Preferences saved.');
+    res.redirect('/account');
   });
 
   router.post('/account/password', requireAuth, (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    const render = (error) => res.status(400).render('account/password', { title: 'Change password', error });
+    const render = (error) => res.status(400).render('account/settings', { title: 'Settings', error });
     if (!bcrypt.compareSync(req.body.current || '', user.password_hash)) return render('Your current password is incorrect.');
     const problem = passwordProblem(req.body.password, req.body.confirm);
     if (problem) return render(problem);

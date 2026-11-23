@@ -16,7 +16,7 @@ README.md has the full feature/concept/deploy docs.
 ## Structure
 - `server.js`: setup, flash/cart-count locals, route mounting, starts `lib/jobs.js`
 - `db/schema.sql`: full schema (idempotent). `db/db.js`: migrations keyed on `PRAGMA user_version`
-  (currently 2), applies schema, seeds defaults. Changes to existing tables need a migration
+  (currently 3), applies schema, seeds defaults. Changes to existing tables need a migration
   in db.js, not just a schema.sql edit.
 - `lib/`: `time` (local time strings), `hours` (open/closed logic, latestReturn),
   `availability` (quantity-based booking math), `rules` (time validation),
@@ -32,8 +32,13 @@ README.md has the full feature/concept/deploy docs.
   by overlapping pending/confirmed/checked_out lines (overdue checkouts hold until returned).
 - `needs_approval` item → reservation starts pending. `requires_authorization` → only users in
   `item_authorizations`. `categories.staff_only` → hidden from users.
-- Pickup/return must be within open hours; latest return = pickup + min loan hours, extended to the
-  close of the next open session if that lands while closed.
+- Pickup/return must be within open hours and on quarter hours; due = pickup + min loan hours, or
+  the next session's OPENING time if that lands while closed. `public/js/picker.js` mirrors
+  `lib/hours.js` latestReturn for the live preview, so keep the two in sync.
+- 15-minute turnaround buffer between reservations of the same unit (`availability.BUFFER_MINUTES`).
+- Users have `time_format` ('12'/'24') and `theme` ('system'/'light'/'dark'). Views get
+  per-user `fmt`/`fmtTime` from res.locals; emails use the recipient's format. All CSS colors
+  are tokens in `:root` with dark overrides; don't hard-code colors.
 - Times are stored as local "YYYY-MM-DD HH:MM" strings (TZ default America/New_York). Don't use
   SQLite `datetime('now')` for comparisons; use `time.now()`.
 - Emails always go to `email_log`; actually sent only when `SMTP_HOST` is set. Provider is SMTP2GO
@@ -42,5 +47,8 @@ README.md has the full feature/concept/deploy docs.
 
 ## Gotchas
 - Form fields like `qty[6]` get parsed by qs into arrays. Use flat names (`qty_6`).
+- Don't use `<input type="datetime-local">` / `type="time"`: browsers ignore `step`, so users
+  can pick any minute. Use `views/partials/_dt.ejs` (date + quarter-hour select) and read it
+  with `time.fromBody(body, name)`.
 - `.env` holds secrets (gitignored); `.env.example` is the template.
 - Folder lives in Dropbox. The SQLite files sync too, so don't run two copies at once.

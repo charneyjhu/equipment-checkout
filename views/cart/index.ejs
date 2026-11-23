@@ -51,13 +51,16 @@
             <span class="muted">Staff reservations are confirmed right away and can be outside the usual hours and loan limits.</span>
           </label>
         <% } %>
-        <label>Pickup time
-          <input type="datetime-local" name="pickup_time" step="900" required value="<%= form.pickup_time || '' %>">
-        </label>
-        <label>Return time
-          <input type="datetime-local" name="return_time" step="900" value="<%= form.return_time || '' %>">
-          <span class="muted">Leave blank to keep everything as long as allowed (<%= loanHours %> hours<%= lines.length > 1 ? ', the shortest loan period in your cart' : '' %>). If that lands while we're closed, you can return through the end of the next open day.</span>
-        </label>
+        <div class="field">
+          <span class="field-label">Pickup</span>
+          <%- include('../partials/_dt', { name: 'pickup_time', value: form.pickup, mode: 'pickup', allowBlank: false, blankLabel: '' }) %>
+        </div>
+        <p class="due" data-due aria-live="polite"></p>
+        <div class="field">
+          <span class="field-label">Return</span>
+          <%- include('../partials/_dt', { name: 'return_time', value: form.ret, mode: 'return', allowBlank: true, blankLabel: 'Due time' }) %>
+          <span class="muted">Loan period: <%= loanHours %> hours<%= lines.length > 1 ? ' (the shortest in your cart)' : '' %>. If that ends while we're closed, items are due when we next open. Return earlier by choosing a time.</span>
+        </div>
         <label>Notes for staff (optional)
           <textarea name="notes" rows="2"><%= form.notes || '' %></textarea>
         </label>
@@ -75,4 +78,5 @@
       <p><a href="/hours">Full calendar &rarr;</a></p>
     </div>
   </div>
+  <%- include('../partials/_picker_config', { sessions, loanHours }) %>
 <% } %>

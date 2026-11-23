@@ -36,8 +36,8 @@
             <% [1, 2, 3, 4, 5, 6, 0].forEach(d => { const w = weekly.find(x => x.weekday === d) || {}; %>
               <tr>
                 <td><%= WEEKDAYS[d] %></td>
-                <td><input type="time" name="open_<%= d %>" value="<%= w.open_time || '' %>" step="900"></td>
-                <td><input type="time" name="close_<%= d %>" value="<%= w.close_time || '' %>" step="900"></td>
+                <td><%- include('../partials/_clock', { name: `open_${d}`, value: w.open_time, label: `${WEEKDAYS[d]} opens` }) %></td>
+                <td><%- include('../partials/_clock', { name: `close_${d}`, value: w.close_time, label: `${WEEKDAYS[d]} closes` }) %></td>
                 <td><input type="checkbox" name="closed_<%= d %>" value="1" <%= !w.open_time ? 'checked' : '' %> aria-label="Closed <%= WEEKDAYS[d] %>"></td>
               </tr>
             <% }) %>
@@ -57,8 +57,8 @@
         <label class="check"><input type="radio" name="type" value="closed" checked> Closed</label>
         <label class="check"><input type="radio" name="type" value="hours"> Special hours:</label>
         <div class="row">
-          <label>Opens <input type="time" name="open_time" step="900"></label>
-          <label>Closes <input type="time" name="close_time" step="900"></label>
+          <label>Opens <%- include('../partials/_clock', { name: 'open_time', value: '', label: 'Opens' }) %></label>
+          <label>Closes <%- include('../partials/_clock', { name: 'close_time', value: '', label: 'Closes' }) %></label>
         </div>
         <label>Note (shown on calendar)
           <input type="text" name="note" placeholder="e.g. Thanksgiving break">

@@ -3,7 +3,7 @@ const express = require('express');
 const time = require('../lib/time');
 const { requireAuth, requireRole, flash } = require('../middleware/auth');
 
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const HHMM = /^([01]\d|2[0-3]):(00|15|30|45)$/; // quarter hours only
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

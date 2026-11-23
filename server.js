@@ -33,6 +33,7 @@ Object.assign(app.locals, {
   fmtDate: time.fmtDate,
   fmtTime: time.fmtTime,
   toInput: time.toInput,
+  SLOTS: time.slots(),
 });
 
 app.use(express.urlencoded({ extended: true }));
@@ -61,6 +62,12 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || null;
   if (req.session.flash) delete req.session.flash;
   res.locals.isStaff = isStaff(req.user);
+  // Per-user display preferences.
+  const h24 = !!req.user && req.user.time_format === '24';
+  res.locals.h24 = h24;
+  res.locals.theme = (req.user && req.user.theme) || 'system';
+  res.locals.fmt = (s) => time.fmt(s, h24);
+  res.locals.fmtTime = (s) => time.fmtTime(s, h24);
   const lines = (req.session.cart && req.session.cart.lines) || {};
   res.locals.cartCount = Object.values(lines).reduce((a, b) => a + Number(b), 0);
   next();

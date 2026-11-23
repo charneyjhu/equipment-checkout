@@ -72,6 +72,7 @@ module.exports = function (db, { availability, hours }) {
       latest: time.toStore(hours.latestReturn(time.parse(r.pickup_time), loanHours)),
       loanHours,
       upcomingHours: hours.upcoming(14),
+      sessions: hours.sessionMap(),
     });
   });
 
@@ -88,8 +89,15 @@ module.exports = function (db, { availability, hours }) {
 
     const loanHours = Math.min(...r.lines.map((l) => l.loan_period_hours));
     // Once items are out, only the return time can move.
-    const pickupStr = r.status === 'checked_out' ? r.pickup_time : req.body.pickup_time;
-    const t = validateTimes({ pickupStr, returnStr: req.body.return_time, loanHours, staff, hours });
+    const pickupStr = r.status === 'checked_out' ? r.pickup_time : time.fromBody(req.body, 'pickup_time');
+    const t = validateTimes({
+      pickupStr,
+      returnStr: time.fromBody(req.body, 'return_time'),
+      loanHours,
+      staff,
+      hours,
+      h24: req.user.time_format === '24',
+    });
     const errors = [...t.errors];
     if (!errors.length) {
       const open = r.lines
@@ -105,8 +113,9 @@ module.exports = function (db, { availability, hours }) {
     const newPickup = time.toStore(t.pickup);
     const newReturn = time.toStore(t.ret);
     const changes = [];
-    if (newPickup !== r.pickup_time) changes.push(`Pickup: ${time.fmt(r.pickup_time)} → ${time.fmt(newPickup)}`);
-    if (newReturn !== r.return_time) changes.push(`Return: ${time.fmt(r.return_time)} → ${time.fmt(newReturn)}`);
+    const bf = (x) => time.fmt(x, r.user_time_format === '24');
+    if (newPickup !== r.pickup_time) changes.push(`Pickup: ${bf(r.pickup_time)} → ${bf(newPickup)}`);
+    if (newReturn !== r.return_time) changes.push(`Return: ${bf(r.return_time)} → ${bf(newReturn)}`);
     if (!changes.length) {
       flash(req, 'No changes to save.');
       return res.redirect(back(req, r));
@@ -193,7 +202,7 @@ module.exports = function (db, { availability, hours }) {
          staff_notes = CASE WHEN ? = '' THEN staff_notes ELSE TRIM(COALESCE(staff_notes || char(10), '') || 'Out: ' || ?) END
        WHERE id = ?`
     ).run(time.now(), req.user.id, time.now(), note, note, r.id);
-    flash(req, `Reservation #${r.id} checked out to ${r.user_name}. Due ${time.fmt(r.return_time)}.`);
+    flash(req, `Reservation #${r.id} checked out to ${r.user_name}. Due ${time.fmt(r.return_time, req.user.time_format === '24')}.`);
     res.redirect(back(req, r));
   });
 

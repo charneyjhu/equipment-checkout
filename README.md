@@ -32,10 +32,15 @@ they get an activation email with a link to choose their password.
   page can borrow it.
 - **Staff-only categories** (e.g. Office) are hidden from regular users.
 - **Hours**: a weekly schedule plus date-range closures / special hours (Hours
-  page). Pickup and return times must fall within open hours. The loan period
-  (per item, default 48 h; a cart uses the shortest one in it) sets the latest
-  return. If that lands while the center is closed, the deadline extends to the
-  close of the next open day. Staff can override hours and loan limits.
+  page). Pickup and return times must fall within open hours, on the quarter
+  hour. The loan period (per item, default 48 h; a cart uses the shortest one in
+  it) sets the due time. If that lands while the center is closed, items are due
+  when it next **opens**. The due time is shown live while picking a pickup time.
+  Staff can override hours and loan limits.
+- **Turnaround buffer**: the same unit can't be picked up within 15 minutes of
+  its previous reservation's return time.
+- **User preferences** (Settings, via your name in the top bar): 12/24-hour time
+  (also used in that user's emails) and light/dark/system appearance.
   Default hours on a new install are Mon–Fri 7–9 PM.
 
 Reservation statuses: `pending` → `confirmed` → `checked_out` → `returned`

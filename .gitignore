@@ -4,3 +4,7 @@ db/*.sqlite3
 db/*.sqlite3-*
 .DS_Store
 db/backup-*.sqlite3
+
+# Local working files (not part of the app)
+inventory-for-upload.xlsx
+~$*
