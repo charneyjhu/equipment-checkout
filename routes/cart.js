@@ -58,18 +58,18 @@ module.exports = function (db, { availability, hours }) {
       flash(req, 'Item not found.', 'error');
       return res.redirect(back);
     }
-    if (item.status === 'maintenance' || item.status === 'retired') {
+    if (item.status === 'maintenance' || item.status === 'retired' || item.quantity < 1) {
       flash(req, `${item.name} isn't available right now.`, 'error');
       return res.redirect(back);
     }
     const c = cart(req);
-    if (item.kind === 'bulk') {
+    if (item.kind !== 'unique') {
       const add = Math.max(1, parseInt(req.body.quantity, 10) || 1);
       c.lines[item.id] = Math.min(item.quantity, (c.lines[item.id] || 0) + add);
     } else {
       c.lines[item.id] = 1;
     }
-    flash(req, `Added ${item.kind === 'bulk' ? `${c.lines[item.id]} × ` : ''}${item.name} to your cart.`);
+    flash(req, `Added ${item.kind !== 'unique' ? `${c.lines[item.id]} × ` : ''}${item.name} to your cart.`);
     res.redirect(back);
   });
 
@@ -83,7 +83,7 @@ module.exports = function (db, { availability, hours }) {
       const item = getItem(id);
       const n = parseInt(raw, 10);
       if (!item || !n || n <= 0) delete c.lines[id];
-      else c.lines[id] = item.kind === 'bulk' ? Math.min(item.quantity, n) : 1;
+      else c.lines[id] = item.kind !== 'unique' ? Math.min(item.quantity, n) : 1;
     }
     res.redirect('/cart');
   });

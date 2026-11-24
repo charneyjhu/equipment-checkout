@@ -11,14 +11,24 @@
 <form class="stack" method="POST" action="<%= item ? `/items/${item.id}?_method=PUT` : '/items' %>">
   <fieldset class="kind">
     <legend>Type</legend>
-    <label class="check"><input type="radio" name="kind" value="unique" <%= v.kind !== 'bulk' ? 'checked' : '' %>>
-      Individual item <span class="muted">(its own page and asset tag, e.g. a camera)</span></label>
+    <label class="check"><input type="radio" name="kind" value="unique" <%= v.kind === 'unique' || !v.kind ? 'checked' : '' %>>
+      Single item <span class="muted">(one asset with its own tag, e.g. a mixer)</span></label>
+    <label class="check"><input type="radio" name="kind" value="units" <%= v.kind === 'units' ? 'checked' : '' %>>
+      Numbered units <span class="muted">(several identical assets, each tracked: Mic Stand #1, #2…; borrowers see a quantity)</span></label>
     <label class="check"><input type="radio" name="kind" value="bulk" <%= v.kind === 'bulk' ? 'checked' : '' %>>
-      Counted item <span class="muted">(interchangeable, tracked by quantity, e.g. XLR cables)</span></label>
+      Counted item <span class="muted">(interchangeable, untracked, e.g. XLR cables)</span></label>
   </fieldset>
   <label>Name
     <input type="text" name="name" required value="<%= v.name || '' %>">
   </label>
+  <% if (!item) { %>
+  <label data-kind="units">How many units
+    <input type="number" name="unit_count" min="1" max="200" value="<%= v.unit_count || 2 %>">
+    <span class="muted">Creates #1, #2, … You can add asset tags to each on the item page.</span>
+  </label>
+  <% } else { %>
+  <p data-kind="units" class="muted">Manage individual units (add, tag, mark for maintenance) on the item page.</p>
+  <% } %>
   <label data-kind="bulk">Quantity on hand
     <input type="number" name="quantity" min="1" value="<%= v.quantity || 1 %>">
   </label>
@@ -33,12 +43,26 @@
       <% }) %>
     </select>
   </label>
-  <label>Description
+  <label>Location
+    <input type="text" name="location" value="<%= v.location || '' %>" placeholder="e.g. Room 307" list="locations">
+  </label>
+  <label>Description <span class="muted">(shown to borrowers)</span>
     <textarea name="description" rows="3"><%= v.description || '' %></textarea>
+  </label>
+  <div class="field">
+    <span class="field-label" id="info-label">More information <span class="muted">(shown on the item page: setup tips, specs, links…)</span></span>
+    <input id="info_html" type="hidden" name="info_html" value="<%= v.info_html || '' %>">
+    <trix-editor input="info_html" class="rich" aria-labelledby="info-label"></trix-editor>
+  </div>
+  <label>Manual link <span class="muted">(web address of a hosted PDF)</span>
+    <input type="url" name="manual_url" value="<%= v.manual_url || '' %>" placeholder="https://…/manual.pdf">
+  </label>
+  <label>Staff notes <span class="muted">(only workers and admins see these)</span>
+    <textarea name="staff_notes" rows="2"><%= v.staff_notes || '' %></textarea>
   </label>
   <label>Loan period (hours)
     <input type="number" name="loan_period_hours" value="<%= v.loan_period_hours || 48 %>" min="1">
-    <span class="muted">If the return deadline lands while the center is closed, it extends to the end of the next open day.</span>
+    <span class="muted">If the loan ends while the center is closed, it's due when the center next opens.</span>
   </label>
   <label class="check">
     <input type="checkbox" name="needs_approval" value="1" <%= v.needs_approval ? 'checked' : '' %>>
@@ -61,12 +85,23 @@
   <button type="submit"><%= item ? 'Save changes' : 'Add item' %></button>
 </form>
 
+<link rel="stylesheet" href="/vendor/trix/trix.css">
+<script src="/vendor/trix/trix.umd.min.js"></script>
+<script>
+  // No file attachments in item info.
+  document.addEventListener('trix-file-accept', (e) => e.preventDefault());
+</script>
+
+<datalist id="locations">
+  <% locations().forEach(l => { %><option value="<%= l %>"><% }) %>
+</datalist>
+
 <script>
   (function () {
     const radios = document.querySelectorAll('input[name="kind"]');
     function sync() {
       const kind = document.querySelector('input[name="kind"]:checked').value;
-      document.querySelectorAll('[data-kind]').forEach(el => { el.hidden = el.dataset.kind !== kind; });
+      document.querySelectorAll('[data-kind]').forEach(el => { el.hidden = !el.dataset.kind.split(' ').includes(kind); });
     }
     radios.forEach(r => r.addEventListener('change', sync));
     sync();

@@ -1,4 +1,4 @@
--- PCM Equipment Checkout schema (version 3). Applied on every boot; all statements
+-- PCM Equipment Checkout schema (version 5). Applied on every boot; all statements
 -- are idempotent. Changes to existing tables go in db/db.js migrations.
 
 CREATE TABLE IF NOT EXISTS users (
@@ -32,8 +32,14 @@ CREATE TABLE IF NOT EXISTS items (
   status TEXT NOT NULL CHECK (status IN ('available', 'checked_out', 'reserved', 'maintenance', 'retired')) DEFAULT 'available',
   requires_authorization INTEGER NOT NULL DEFAULT 0,  -- only listed users may borrow
   needs_approval INTEGER NOT NULL DEFAULT 0,          -- reservations containing it start as pending
-  kind TEXT NOT NULL CHECK (kind IN ('unique', 'bulk')) DEFAULT 'unique',  -- bulk = fungible, counted by quantity
-  quantity INTEGER NOT NULL DEFAULT 1,
+  -- unique = one asset (asset_tag on the item); units = several identical, individually
+  -- tagged assets in item_units; bulk = fungible, counted by quantity only.
+  kind TEXT NOT NULL CHECK (kind IN ('unique', 'units', 'bulk')) DEFAULT 'unique',
+  quantity INTEGER NOT NULL DEFAULT 1,  -- for 'units', kept in sync with in-service units
+  location TEXT,                        -- e.g. "Room 307"
+  staff_notes TEXT,                     -- internal notes, not shown to users
+  info_html TEXT,                       -- "More information": sanitized rich text (lib/richtext.js)
+  manual_url TEXT,                      -- link to a hosted PDF manual
   loan_period_hours INTEGER NOT NULL DEFAULT 48,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -45,6 +51,27 @@ CREATE TABLE IF NOT EXISTS item_authorizations (
   granted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   granted_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE(item_id, user_id)
+);
+
+-- Individually tracked assets of a 'units' item (Mic Stand #1, #2, ...).
+CREATE TABLE IF NOT EXISTS item_units (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,                 -- "#1"
+  asset_tag TEXT UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('available', 'maintenance', 'retired')) DEFAULT 'available',
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(item_id, label)
+);
+
+-- What should come back with an item (checked at pickup and return).
+CREATE TABLE IF NOT EXISTS item_components (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  sort_order INTEGER NOT NULL DEFAULT 0
 );
 
 -- A reservation is a "cart": one borrower, one pickup/return window, many lines.
@@ -78,6 +105,13 @@ CREATE TABLE IF NOT EXISTS reservation_lines (
   returned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
   condition_in TEXT,
   UNIQUE(reservation_id, item_id)
+);
+
+-- Which specific units were handed out for a line (assigned at checkout).
+CREATE TABLE IF NOT EXISTS reservation_line_units (
+  line_id INTEGER NOT NULL REFERENCES reservation_lines(id) ON DELETE CASCADE,
+  unit_id INTEGER NOT NULL REFERENCES item_units(id),
+  PRIMARY KEY (line_id, unit_id)
 );
 
 -- Weekly opening pattern; NULL times = closed that weekday (0 = Sunday).
@@ -124,3 +158,6 @@ CREATE INDEX IF NOT EXISTS idx_res_status ON reservations(status, pickup_time);
 CREATE INDEX IF NOT EXISTS idx_res_user ON reservations(user_id);
 CREATE INDEX IF NOT EXISTS idx_lines_item ON reservation_lines(item_id);
 CREATE INDEX IF NOT EXISTS idx_lines_res ON reservation_lines(reservation_id);
+CREATE INDEX IF NOT EXISTS idx_units_item ON item_units(item_id);
+CREATE INDEX IF NOT EXISTS idx_components_item ON item_components(item_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_line_units_unit ON reservation_line_units(unit_id);

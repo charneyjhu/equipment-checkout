@@ -11,33 +11,41 @@
 </div>
 
 <div class="item-grid">
-  <% items.forEach(item => { %>
+  <% items.forEach(item => { const hasPage = item.kind !== 'bulk' || isStaff; %>
     <div class="card item-card">
-      <% if (item.kind === 'unique' || isStaff) { %>
+      <% if (hasPage) { %><a href="/items/<%= item.id %>" tabindex="-1" aria-hidden="true"><% } %>
+        <%- include('../partials/_thumb', { item, size: 'tile' }) %>
+      <% if (hasPage) { %></a><% } %>
+      <% if (hasPage) { %>
         <a class="title" href="/items/<%= item.id %>"><%= item.name %></a>
       <% } else { %>
         <span class="title"><%= item.name %></span>
       <% } %>
-      <div class="muted"><%= item.category_name || 'Uncategorized' %><% if (item.asset_tag) { %> · <%= item.asset_tag %><% } %></div>
+      <div class="muted">
+        <%= item.category_name || 'Uncategorized' %><% if (item.location) { %> · <%= item.location %><% } %>
+        <% if (isStaff && item.asset_tag) { %> · <%= item.asset_tag %><% } %>
+      </div>
       <p>
-        <% if (item.kind === 'bulk') { %>
-          <span class="badge <%= item.available_now > 0 ? 'available' : 'checked_out' %>"><%= item.available_now %> of <%= item.quantity %> on shelf</span>
-        <% } else { %>
+        <% if (item.kind === 'unique') { %>
           <span class="badge <%= item.effective_status %>"><%= item.effective_status.replace('_', ' ') %></span>
+        <% } else if (['maintenance', 'retired'].includes(item.status)) { %>
+          <span class="badge <%= item.status %>"><%= item.status %></span>
+        <% } else { %>
+          <span class="badge <%= item.available_now > 0 ? 'available' : 'checked_out' %>"><%= item.available_now %> of <%= item.total %> available</span>
         <% } %>
         <% if (item.requires_authorization) { %><span class="tag">authorization required</span><% } %>
         <% if (item.needs_approval) { %><span class="tag">needs approval</span><% } %>
       </p>
-      <% if (!['maintenance', 'retired'].includes(item.status)) { %>
+      <% if (!['maintenance', 'retired'].includes(item.status) && item.quantity > 0) { %>
         <form method="POST" action="/cart/add" class="add-form">
           <input type="hidden" name="item_id" value="<%= item.id %>">
-          <% if (item.kind === 'bulk') { %>
-            <input type="number" name="quantity" value="1" min="1" max="<%= item.quantity %>" class="qty" aria-label="Quantity">
+          <% if (item.kind !== 'unique') { %>
+            <input type="number" name="quantity" value="1" min="1" max="<%= item.quantity %>" class="qty" aria-label="Quantity of <%= item.name %>">
           <% } %>
           <% if (item.kind === 'unique' && cartLines[item.id]) { %>
             <a class="btn secondary small" href="/cart">In cart</a>
           <% } else { %>
-            <button type="submit" class="small">Add to cart<% if (item.kind === 'bulk' && cartLines[item.id]) { %> (<%= cartLines[item.id] %> in cart)<% } %></button>
+            <button type="submit" class="small">Add to cart<% if (item.kind !== 'unique' && cartLines[item.id]) { %> (<%= cartLines[item.id] %> in cart)<% } %></button>
           <% } %>
         </form>
       <% } %>
@@ -47,4 +55,4 @@
     <p class="muted">No items in this category yet.</p>
   <% } %>
 </div>
-<p class="muted">"On shelf" shows what's here right now. Availability for your dates is checked when you place your reservation.</p>
+<p class="muted">"Available" shows what's on the shelf right now. Availability for your dates is checked when you place your reservation.</p>

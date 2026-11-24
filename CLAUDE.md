@@ -16,7 +16,7 @@ README.md has the full feature/concept/deploy docs.
 ## Structure
 - `server.js`: setup, flash/cart-count locals, route mounting, starts `lib/jobs.js`
 - `db/schema.sql`: full schema (idempotent). `db/db.js`: migrations keyed on `PRAGMA user_version`
-  (currently 3), applies schema, seeds defaults. Changes to existing tables need a migration
+  (currently 5), applies schema, seeds defaults. Changes to existing tables need a migration
   in db.js, not just a schema.sql edit.
 - `lib/`: `time` (local time strings), `hours` (open/closed logic, latestReturn),
   `availability` (quantity-based booking math), `rules` (time validation),
@@ -28,7 +28,16 @@ README.md has the full feature/concept/deploy docs.
 - Roles: admin > worker ("staff") > user. Staff bypass hours/loan limits and their reservations auto-confirm.
 - Reservation = cart (many `reservation_lines`), IDs from 1001. Statuses:
   pending → confirmed → checked_out → returned, or denied/cancelled.
-- Items: `kind` unique (qty 1) or bulk (fungible, `quantity` N). Availability = quantity − units held
+- Items: `kind` unique (qty 1), units (identical assets in `item_units`; `items.quantity` = units in
+  service, kept in sync by `lib/units.syncQuantity` — call it after any unit change), or bulk
+  (fungible, `quantity` N). Units are assigned at checkout via `reservation_line_units`.
+  `item_components` = per-item checklist (bulk-loaded 2026-11-23 from the spreadsheet's
+  "kit components" tab). `items.info_html` is rich text from the Trix editor (served from
+  node_modules at /vendor/trix); ALWAYS pass it through `lib/richtext.clean` before saving, since
+  it's rendered unescaped. `items.manual_url` must go through `richtext.cleanUrl` (http/https only). Photos in `public/uploads/items/` (gitignored), path in
+  `items.image_url`.
+- Inventory was imported 2026-11-23 from `inventory-for-upload.xlsx` (rows 1–131; local only).
+- Items: Availability = quantity − units held
   by overlapping pending/confirmed/checked_out lines (overdue checkouts hold until returned).
 - `needs_approval` item → reservation starts pending. `requires_authorization` → only users in
   `item_authorizations`. `categories.staff_only` → hidden from users.

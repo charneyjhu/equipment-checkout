@@ -17,11 +17,11 @@
         <% lines.forEach(({ item, quantity }) => { %>
           <tr>
             <td>
-              <% if (item.kind === 'unique' || isStaff) { %><a href="/items/<%= item.id %>"><%= item.name %></a><% } else { %><%= item.name %><% } %>
+              <% if (item.kind !== 'bulk' || isStaff) { %><a href="/items/<%= item.id %>"><%= item.name %></a><% } else { %><%= item.name %><% } %>
               <% if (item.asset_tag) { %><span class="muted"><%= item.asset_tag %></span><% } %>
             </td>
             <td>
-              <% if (item.kind === 'bulk') { %>
+              <% if (item.kind !== 'unique') { %>
                 <input type="number" class="qty" name="qty_<%= item.id %>" value="<%= quantity %>" min="0" max="<%= item.quantity %>">
               <% } else { %>
                 1<input type="hidden" name="qty_<%= item.id %>" value="1">

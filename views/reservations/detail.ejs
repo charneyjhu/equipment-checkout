@@ -28,8 +28,16 @@
         <% if (isStaff && r.status === 'checked_out') { %>
           <td><% if (!l.returned_at) { %><input type="checkbox" name="line_ids" value="<%= l.id %>" aria-label="Return <%= l.item_name %>"><% } %></td>
         <% } %>
-        <td><%= l.item_name %> <% if (l.asset_tag) { %><span class="muted"><%= l.asset_tag %></span><% } %>
-          <% if (l.needs_approval) { %><span class="tag">needs approval</span><% } %></td>
+        <td><%= l.item_name %> <% if (l.asset_tag && isStaff) { %><span class="muted"><%= l.asset_tag %></span><% } %>
+          <% if (l.needs_approval) { %><span class="tag">needs approval</span><% } %>
+          <% if (l.units.length) { %><div class="muted">Units: <%= l.units.map(u => u.label + (isStaff && u.asset_tag ? ` (${u.asset_tag})` : '')).join(', ') %></div><% } %>
+          <% if (l.components.length) { const ticking = isStaff && ['confirmed', 'checked_out'].includes(r.status) && !l.returned_at; %>
+            <ul class="checklist">
+              <% l.components.forEach(c => { const text = `${c.quantity > 1 ? c.quantity + ' × ' : ''}${c.name}`; %>
+                <li><% if (ticking) { %><label class="check"><input type="checkbox"> <%= text %></label><% } else { %><%= text %><% } %></li>
+              <% }) %>
+            </ul>
+          <% } %></td>
         <td><%= l.quantity %></td>
         <td><%= l.returned_at ? fmt(l.returned_at) : '—' %><% if (l.condition_in) { %> <span class="muted"><%= l.condition_in %></span><% } %></td>
       </tr>
@@ -55,9 +63,24 @@
 
 <% if (isStaff && r.status === 'confirmed') { %>
   <h2>Check out</h2>
-  <form method="POST" action="/reservations/<%= r.id %>/checkout" class="actions">
-    <input type="text" name="condition_out" placeholder="Condition notes (optional)">
-    <button type="submit">Hand over items &amp; check out</button>
+  <form method="POST" action="/reservations/<%= r.id %>/checkout">
+    <% r.lines.filter(l => l.kind === 'units').forEach(l => { const free = freeUnits[l.id] || []; %>
+      <fieldset class="kind units-pick">
+        <legend>Which <%= l.item_name %> unit<%= l.quantity > 1 ? 's' : '' %>? (choose <%= l.quantity %>)</legend>
+        <% if (!free.length) { %><p class="muted">No units on the shelf right now.</p><% } %>
+        <% free.forEach((u, i) => { %>
+          <label class="check"><input type="checkbox" name="units_<%= l.id %>" value="<%= u.id %>" <%= i < l.quantity ? 'checked' : '' %>>
+            <%= u.label %><% if (u.asset_tag) { %> <span class="muted"><%= u.asset_tag %></span><% } %></label>
+        <% }) %>
+      </fieldset>
+    <% }) %>
+    <% if (r.lines.some(l => l.components.length)) { %>
+      <label class="check"><input type="checkbox" required> All listed components are present and accounted for</label>
+    <% } %>
+    <div class="actions">
+      <input type="text" name="condition_out" placeholder="Condition notes (optional)">
+      <button type="submit">Hand over items &amp; check out</button>
+    </div>
   </form>
 <% } %>
 

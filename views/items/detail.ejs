@@ -1,61 +1,184 @@
 <p><a href="/items<%= item.category_id ? `?category=${item.category_id}` : '' %>">&larr; Equipment</a></p>
-<h1><%= item.name %></h1>
-<p class="muted">
-  <%= item.category_name || 'Uncategorized' %><% if (item.staff_only) { %> (staff only)<% } %>
-  <% if (item.asset_tag) { %> · Asset tag <%= item.asset_tag %><% } %>
-  <% if (item.kind === 'bulk') { %> · Counted item, <%= item.quantity %> total<% } %>
-  · Loan period <%= item.loan_period_hours %> hours
-</p>
 
-<p>
-  <% if (item.kind === 'bulk') { %>
-    <span class="badge <%= item.available_now > 0 ? 'available' : 'checked_out' %>"><%= item.available_now %> of <%= item.quantity %> on shelf</span>
-  <% } else { %>
-    <span class="badge <%= item.effective_status %>"><%= item.effective_status.replace('_', ' ') %></span>
-  <% } %>
-  <% if (item.requires_authorization) { %><span class="tag">authorization required</span><% } %>
-  <% if (item.needs_approval) { %><span class="tag">needs approval</span><% } %>
-</p>
-
-<% if (item.description) { %><p><%= item.description %></p><% } %>
-
-<% if (currentUser.role === 'admin') { %>
-  <p>
-    <a class="btn secondary" href="/items/<%= item.id %>/edit">Edit item</a>
-    <% if (item.status !== 'retired') { %>
-    <form class="inline" method="POST" action="/items/<%= item.id %>?_method=DELETE"
-          onsubmit="return confirm('Retire this item? It will be hidden from circulation but its history is kept.');">
-      <button type="submit" class="btn danger">Retire item</button>
-    </form>
+<div class="item-head">
+  <div>
+    <%- include('../partials/_thumb', { item, size: 'hero' }) %>
+    <% if (currentUser.role === 'admin') { %>
+      <form method="POST" action="/items/<%= item.id %>/image" enctype="multipart/form-data" class="photo-form">
+        <label class="sr-only" for="photo">Photo</label>
+        <input id="photo" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required>
+        <button type="submit" class="small"><%= item.image_url ? 'Replace photo' : 'Upload photo' %></button>
+      </form>
+      <% if (item.image_url) { %>
+        <form method="POST" action="/items/<%= item.id %>/image?_method=DELETE" class="inline">
+          <button type="submit" class="link-btn">Remove photo</button>
+        </form>
+      <% } %>
     <% } %>
-  </p>
+  </div>
+  <div>
+    <h1><%= item.name %></h1>
+    <p class="muted">
+      <%= item.category_name || 'Uncategorized' %><% if (item.staff_only) { %> (staff only)<% } %>
+      <% if (item.location) { %> · <%= item.location %><% } %>
+      <% if (item.asset_tag && isStaff) { %> · Asset tag <%= item.asset_tag %><% } %>
+      · Loan period <%= item.loan_period_hours %> hours
+    </p>
+    <p>
+      <% if (item.kind === 'unique') { %>
+        <span class="badge <%= item.effective_status %>"><%= item.effective_status.replace('_', ' ') %></span>
+      <% } else if (['maintenance', 'retired'].includes(item.status)) { %>
+        <span class="badge <%= item.status %>"><%= item.status %></span>
+      <% } else { %>
+        <span class="badge <%= item.available_now > 0 ? 'available' : 'checked_out' %>"><%= item.available_now %> of <%= item.total %> available</span>
+      <% } %>
+      <% if (item.requires_authorization) { %><span class="tag">authorization required</span><% } %>
+      <% if (item.needs_approval) { %><span class="tag">needs approval</span><% } %>
+    </p>
+    <% if (item.description) { %><p><%= item.description %></p><% } %>
+    <% if (item.manual_url) { %>
+      <p><a class="btn secondary small" href="<%= item.manual_url %>" target="_blank" rel="noopener noreferrer">📄 Manual (PDF)</a></p>
+    <% } %>
+    <% if (isStaff && item.staff_notes) { %><div class="note-box pre"><strong>Staff notes:</strong> <%= item.staff_notes %></div><% } %>
+
+    <% if (!authorized) { %>
+      <p class="muted">This item requires authorization. Ask the checkout center to grant you access before you can reserve it.</p>
+    <% } else if (item.status === 'maintenance' || item.status === 'retired' || item.quantity < 1) { %>
+      <p class="muted">This item is not currently available for reservation.</p>
+    <% } else if (inCart && item.kind === 'unique') { %>
+      <p>This item is in your cart. <a href="/cart">Go to cart &rarr;</a></p>
+    <% } else { %>
+      <form method="POST" action="/cart/add" class="add-form">
+        <input type="hidden" name="item_id" value="<%= item.id %>">
+        <% if (item.kind !== 'unique') { %>
+          <input type="number" name="quantity" value="1" min="1" max="<%= item.quantity %>" class="qty" aria-label="Quantity">
+        <% } %>
+        <button type="submit">Add to cart</button>
+      </form>
+    <% } %>
+
+    <% if (currentUser.role === 'admin') { %>
+      <p class="actions">
+        <a class="btn secondary small" href="/items/<%= item.id %>/edit">Edit item</a>
+        <% if (item.status !== 'retired') { %>
+        <form class="inline" method="POST" action="/items/<%= item.id %>?_method=DELETE"
+              onsubmit="return confirm('Retire this item? It will be hidden from circulation but its history is kept.');">
+          <button type="submit" class="small danger">Retire item</button>
+        </form>
+        <% } %>
+      </p>
+    <% } %>
+  </div>
+</div>
+
+<% if (item.info_html) { %>
+  <h2>More information</h2>
+  <%# Sanitized on save by lib/richtext.js %>
+  <div class="rich card"><%- item.info_html %></div>
 <% } %>
 
-<div class="card">
-  <% if (!authorized) { %>
-    <p class="muted">This item requires authorization. Ask the checkout center to grant you access before you can reserve it.</p>
-  <% } else if (item.status === 'maintenance' || item.status === 'retired') { %>
-    <p class="muted">This item is not currently available for reservation.</p>
-  <% } else if (inCart && item.kind === 'unique') { %>
-    <p>This item is in your cart. <a href="/cart">Go to cart &rarr;</a></p>
-  <% } else { %>
-    <form method="POST" action="/cart/add" class="add-form">
-      <input type="hidden" name="item_id" value="<%= item.id %>">
-      <% if (item.kind === 'bulk') { %>
-        <input type="number" name="quantity" value="1" min="1" max="<%= item.quantity %>" class="qty" aria-label="Quantity">
-      <% } %>
-      <button type="submit">Add to cart</button>
-    </form>
-    <p class="muted">Add everything you need to your cart, then choose a pickup time on the cart page.</p>
+<h2 id="components">What's included</h2>
+<% if (!components.length) { %>
+  <p class="muted"><%= currentUser.role === 'admin' ? 'No components listed yet. Add everything that should come back with this item.' : 'No component list for this item yet.' %></p>
+<% } else if (currentUser.role !== 'admin') { %>
+  <p class="muted">Check that everything is there when you pick up and return.</p>
+  <ul class="components">
+    <% components.forEach(c => { %><li><%= c.quantity > 1 ? `${c.quantity} × ` : '' %><%= c.name %></li><% }) %>
+  </ul>
+<% } %>
+<% if (currentUser.role === 'admin') { %>
+  <% if (components.length) { %>
+  <table class="compact">
+    <thead><tr><th>Component</th><th>Qty</th><th></th></tr></thead>
+    <tbody>
+      <% components.forEach((c, i) => { %>
+        <tr>
+          <td colspan="2">
+            <form method="POST" action="/items/<%= item.id %>/components/<%= c.id %>?_method=PUT" class="row-form">
+              <input type="text" name="name" value="<%= c.name %>" required aria-label="Component name">
+              <input type="number" name="quantity" value="<%= c.quantity %>" min="1" class="qty" aria-label="Quantity">
+              <button type="submit" class="small secondary">Save</button>
+            </form>
+          </td>
+          <td class="nowrap">
+            <form method="POST" action="/items/<%= item.id %>/components/<%= c.id %>/move" class="inline">
+              <input type="hidden" name="dir" value="up">
+              <button type="submit" class="link-btn" <%= i === 0 ? 'disabled' : '' %> aria-label="Move up">↑</button>
+            </form>
+            <form method="POST" action="/items/<%= item.id %>/components/<%= c.id %>/move" class="inline">
+              <input type="hidden" name="dir" value="down">
+              <button type="submit" class="link-btn" <%= i === components.length - 1 ? 'disabled' : '' %> aria-label="Move down">↓</button>
+            </form>
+            <form method="POST" action="/items/<%= item.id %>/components/<%= c.id %>?_method=DELETE" class="inline">
+              <button type="submit" class="link-btn">Remove</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
   <% } %>
-</div>
+  <form method="POST" action="/items/<%= item.id %>/components" class="row-form">
+    <input type="text" name="name" required placeholder="Add a component, e.g. Power supply" aria-label="New component">
+    <input type="number" name="quantity" value="1" min="1" class="qty" aria-label="Quantity">
+    <button type="submit" class="small">Add</button>
+  </form>
+<% } %>
+
+<% if (isStaff && item.kind === 'units') { %>
+  <h2 id="units">Units</h2>
+  <p class="muted">Each unit is tracked individually. Borrowers only see how many are available. Units in maintenance or retired aren't counted.</p>
+  <table class="compact">
+    <thead><tr><th>Unit</th><th>Asset tag</th><th>Status</th><th>Notes</th><th>Currently</th><% if (currentUser.role === 'admin') { %><th></th><% } %></tr></thead>
+    <tbody>
+      <% unitList.forEach(u => { %>
+        <tr>
+          <% if (currentUser.role === 'admin') { %>
+            <td><input form="unit-<%= u.id %>" type="text" name="label" value="<%= u.label %>" class="short" aria-label="Unit label"></td>
+            <td><input form="unit-<%= u.id %>" type="text" name="asset_tag" value="<%= u.asset_tag || '' %>" class="short" aria-label="Asset tag"></td>
+            <td>
+              <select form="unit-<%= u.id %>" name="status" aria-label="Status">
+                <% ['available', 'maintenance', 'retired'].forEach(s => { %><option value="<%= s %>" <%= u.status === s ? 'selected' : '' %>><%= s === 'available' ? 'in service' : s %></option><% }) %>
+              </select>
+            </td>
+            <td><input form="unit-<%= u.id %>" type="text" name="notes" value="<%= u.notes || '' %>" aria-label="Notes"></td>
+          <% } else { %>
+            <td><%= u.label %></td><td><%= u.asset_tag || '—' %></td>
+            <td><span class="badge <%= u.status === 'available' ? 'available' : u.status %>"><%= u.status === 'available' ? 'in service' : u.status %></span></td>
+            <td><%= u.notes || '' %></td>
+          <% } %>
+          <td><% if (u.out_reservation_id) { %><a href="/reservations/<%= u.out_reservation_id %>">Out: <%= u.out_user %></a><br><span class="muted">due <%= fmt(u.out_due) %></span><% } else { %><span class="muted">On shelf</span><% } %></td>
+          <% if (currentUser.role === 'admin') { %>
+            <td class="nowrap">
+              <form id="unit-<%= u.id %>" method="POST" action="/items/<%= item.id %>/units/<%= u.id %>?_method=PUT" class="inline">
+                <button type="submit" class="small secondary">Save</button>
+              </form>
+              <form method="POST" action="/items/<%= item.id %>/units/<%= u.id %>?_method=DELETE" class="inline"
+                    onsubmit="return confirm('Remove <%= item.name %> <%= u.label %>?');">
+                <button type="submit" class="link-btn">Remove</button>
+              </form>
+            </td>
+          <% } %>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <% if (currentUser.role === 'admin') { %>
+    <form method="POST" action="/items/<%= item.id %>/units" class="row-form">
+      <input type="text" name="label" value="<%= nextUnitLabel %>" class="short" aria-label="New unit label">
+      <input type="text" name="asset_tag" placeholder="Asset tag (optional)" aria-label="Asset tag">
+      <button type="submit" class="small">Add unit</button>
+    </form>
+    <p class="muted"><a href="/items/<%= item.id %>?retired=1#units">Show retired units</a></p>
+  <% } %>
+<% } %>
 
 <h2>Upcoming bookings</h2>
 <% if (bookings.length === 0) { %>
   <p class="muted">No upcoming bookings.</p>
 <% } else { %>
   <table>
-    <thead><tr><th>Reservation</th><% if (item.kind === 'bulk') { %><th>Qty</th><% } %><th>Pickup</th><th>Return</th><th>Status</th></tr></thead>
+    <thead><tr><th>Reservation</th><% if (item.kind !== 'unique') { %><th>Qty</th><% } %><th>Pickup</th><th>Return</th><th>Status</th></tr></thead>
     <tbody>
       <% bookings.forEach(b => { %>
         <tr>
@@ -64,7 +187,7 @@
             <% } else if (b.user_id === currentUser.id) { %><a href="/reservations/<%= b.id %>">#<%= b.id %> (you)</a>
             <% } else { %>Reserved<% } %>
           </td>
-          <% if (item.kind === 'bulk') { %><td><%= b.quantity %></td><% } %>
+          <% if (item.kind !== 'unique') { %><td><%= b.quantity %></td><% } %>
           <td><%= fmt(b.pickup_time) %></td>
           <td><%= fmt(b.return_time) %></td>
           <td><span class="badge <%= b.status %>"><%= b.status.replace('_', ' ') %></span></td>

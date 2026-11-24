@@ -40,6 +40,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(methodOverride('_method'));
 app.use(express.static(path.join(__dirname, 'public')));
+// Rich-text editor for item info (admin item form), served locally rather than from a CDN.
+app.use('/vendor/trix', express.static(path.join(__dirname, 'node_modules', 'trix', 'dist'), { index: false }));
 
 app.use(
   session({

@@ -8,7 +8,7 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 5;
 
 const tableExists = (name) =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -50,6 +50,19 @@ if (version < 2 && tableExists('users')) {
 if (db.pragma('user_version', { simple: true }) < 3 && tableExists('users')) {
   addColumn('users', 'time_format', "TEXT NOT NULL DEFAULT '12'");
   addColumn('users', 'theme', "TEXT NOT NULL DEFAULT 'system'");
+}
+
+// v4: item location, staff notes, 'units' kind (+ item_units, item_components,
+// reservation_line_units tables, created by schema.sql below).
+if (db.pragma('user_version', { simple: true }) < 4 && tableExists('items')) {
+  addColumn('items', 'location', 'TEXT');
+  addColumn('items', 'staff_notes', 'TEXT');
+}
+
+// v5: rich-text item info and manual link.
+if (db.pragma('user_version', { simple: true }) < 5 && tableExists('items')) {
+  addColumn('items', 'info_html', 'TEXT');
+  addColumn('items', 'manual_url', 'TEXT');
 }
 
 const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');

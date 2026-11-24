@@ -8,3 +8,4 @@ db/backup-*.sqlite3
 # Local working files (not part of the app)
 inventory-for-upload.xlsx
 ~$*
+public/uploads/

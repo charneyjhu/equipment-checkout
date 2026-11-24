@@ -1,0 +1,13 @@
+<%# Item photo, or a placeholder until one is uploaded. Locals: item, size ('tile' | 'hero'). %>
+<div class="thumb <%= size %>">
+  <% if (item.image_url) { %>
+    <img src="<%= item.image_url %>" alt="<%= item.name %>" loading="lazy">
+  <% } else { %>
+    <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <rect x="6" y="12" width="36" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="24" cy="25" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M17 12l3-5h8l3 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
+    <span class="sr-only">No photo yet</span>
+  <% } %>
+</div>

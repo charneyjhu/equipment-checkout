@@ -2,6 +2,7 @@ const express = require('express');
 const time = require('../lib/time');
 const notify = require('../lib/notify');
 const { load, list } = require('../lib/reservations');
+const units = require('../lib/units');
 const { validateTimes } = require('../lib/rules');
 const { requireAuth, requireRole, isStaff, flash } = require('../middleware/auth');
 
@@ -73,6 +74,10 @@ module.exports = function (db, { availability, hours }) {
       loanHours,
       upcomingHours: hours.upcoming(14),
       sessions: hours.sessionMap(),
+      // Units that can be handed out, per numbered-unit line (only needed at checkout).
+      freeUnits: r.status === 'confirmed' && staff
+        ? Object.fromEntries(r.lines.filter((l) => l.kind === 'units').map((l) => [l.id, units.free(db, l.item_id)]))
+        : {},
     });
   });
 
@@ -181,6 +186,19 @@ module.exports = function (db, { availability, hours }) {
       return res.redirect(back(req, r));
     }
     const errors = [];
+    // For numbered-unit items, staff pick which specific units go out.
+    const assignments = [];
+    for (const l of r.lines.filter((x) => x.kind === 'units')) {
+      const chosen = [...new Set([].concat(req.body[`units_${l.id}`] || []).map(Number).filter(Boolean))];
+      const freeIds = new Set(units.free(db, l.item_id).map((u) => u.id));
+      if (chosen.length !== l.quantity) {
+        errors.push(`Choose exactly ${l.quantity} unit${l.quantity > 1 ? 's' : ''} of ${l.item_name}.`);
+      } else if (chosen.some((id) => !freeIds.has(id))) {
+        errors.push(`One of the selected ${l.item_name} units isn't available. Pick again.`);
+      } else {
+        chosen.forEach((unitId) => assignments.push([l.id, unitId]));
+      }
+    }
     for (const l of r.lines) {
       if (['maintenance', 'retired'].includes(l.item_status)) errors.push(`${l.item_name} is marked ${l.item_status}.`);
       const onShelf = l.item_quantity - availability.outNow(l.item_id, r.id);
@@ -197,6 +215,8 @@ module.exports = function (db, { availability, hours }) {
       return res.redirect(back(req, r));
     }
     const note = (req.body.condition_out || '').trim();
+    const assign = db.prepare('INSERT INTO reservation_line_units (line_id, unit_id) VALUES (?, ?)');
+    db.transaction(() => assignments.forEach((a) => assign.run(...a)))();
     db.prepare(
       `UPDATE reservations SET status = 'checked_out', picked_up_at = ?, checked_out_by = ?, updated_at = ?,
          staff_notes = CASE WHEN ? = '' THEN staff_notes ELSE TRIM(COALESCE(staff_notes || char(10), '') || 'Out: ' || ?) END
