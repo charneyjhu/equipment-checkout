@@ -1,4 +1,4 @@
--- PCM Equipment Checkout schema (version 5). Applied on every boot; all statements
+-- PCM Equipment Checkout schema (version 6). Applied on every boot; all statements
 -- are idempotent. Changes to existing tables go in db/db.js migrations.
 
 CREATE TABLE IF NOT EXISTS users (
@@ -112,6 +112,35 @@ CREATE TABLE IF NOT EXISTS reservation_line_units (
   line_id INTEGER NOT NULL REFERENCES reservation_lines(id) ON DELETE CASCADE,
   unit_id INTEGER NOT NULL REFERENCES item_units(id),
   PRIMARY KEY (line_id, unit_id)
+);
+
+-- Staff inventory checks ("Inventory mode"). One in-progress session at a time,
+-- shared by everyone doing the check.
+CREATE TABLE IF NOT EXISTS inventory_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  status TEXT NOT NULL CHECK (status IN ('in_progress', 'completed', 'abandoned')) DEFAULT 'in_progress',
+  started_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  started_at TEXT NOT NULL,
+  completed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  completed_at TEXT,
+  summary_json TEXT,     -- counts captured when the report is generated
+  report_path TEXT       -- CSV written on completion
+);
+
+-- One row per physical thing checked: an item, or a unit of a 'units' item (unit_id 0 = whole item).
+CREATE TABLE IF NOT EXISTS inventory_checks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES inventory_sessions(id) ON DELETE CASCADE,
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  unit_id INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('present', 'issue')),
+  issue_type TEXT CHECK (issue_type IN ('missing', 'damaged', 'missing_components', 'other')),
+  missing_components TEXT,   -- JSON array of component names
+  note TEXT,
+  counted INTEGER,           -- counted items: how many were found
+  checked_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  checked_at TEXT NOT NULL,
+  UNIQUE (session_id, item_id, unit_id)
 );
 
 -- Weekly opening pattern; NULL times = closed that weekday (0 = Sunday).

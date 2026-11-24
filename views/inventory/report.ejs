@@ -1,0 +1,66 @@
+<p><a href="/inventory">&larr; Inventory</a></p>
+<h1>Inventory report</h1>
+<p class="muted">Started <%= fmt(s.started_at) %> by <%= s.started_by_name %> · completed <%= fmt(s.completed_at) %> by <%= s.completed_by_name %></p>
+
+<p class="actions">
+  <a class="btn" href="/inventory/<%= s.id %>/report.csv">Download CSV</a>
+  <% if (savedAs) { %><span class="muted">Saved on the server as <code><%= savedAs %></code></span><% } %>
+</p>
+
+<div class="stat-grid">
+  <div class="stat"><span class="n"><%= summary.present %></span><span>present</span></div>
+  <div class="stat<%= summary.issues ? ' warn' : '' %>"><span class="n"><%= summary.issues %></span><span>issues</span></div>
+  <div class="stat"><span class="n"><%= summary.out %></span><span>checked out<%= summary.late ? ` (${summary.late} overdue)` : '' %></span></div>
+  <div class="stat<%= summary.short_counts ? ' warn' : '' %>"><span class="n"><%= summary.short_counts %></span><span>counted short</span></div>
+  <div class="stat<%= summary.not_checked ? ' warn' : '' %>"><span class="n"><%= summary.not_checked %></span><span>not checked</span></div>
+  <div class="stat"><span class="n"><%= summary.total %></span><span>total</span></div>
+</div>
+<% if (summary.issues) { %>
+  <p class="muted"><%= Object.entries(summary.by_issue).filter(([, n]) => n).map(([k, n]) => `${issueLabels[k]}: ${n}`).join(' · ') %></p>
+<% } %>
+
+<h2>Issues &amp; notes</h2>
+<% if (!issues.length) { %>
+  <p class="muted">No problems reported. 🎉</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Item</th><th>Location</th><th>Problem</th><th>Notes</th><th>By</th></tr></thead>
+    <tbody>
+      <% issues.forEach(r => { %>
+        <tr>
+          <td><a href="/items/<%= r.item_id %>"><%= r.name %><%= r.unit_label ? ' ' + r.unit_label : '' %></a><% if (r.asset_tag) { %> <span class="muted"><%= r.asset_tag %></span><% } %></td>
+          <td><%= r.location %></td>
+          <td><span class="badge <%= r.result === 'issue' ? 'late' : 'pending' %>"><%= statusText(r) %></span>
+            <% if (r.check && r.check.missing_components.length) { %><div class="muted">Missing: <%= r.check.missing_components.join(', ') %></div><% } %></td>
+          <td><%= r.check ? r.check.note || '' : '' %></td>
+          <td class="muted"><%= r.check ? r.check.checked_by_name : '' %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+
+<h2>Checked out during the check (<%= outRows.length %>)</h2>
+<% if (!outRows.length) { %>
+  <p class="muted">Nothing was checked out.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Item</th><th>Borrower</th><th>Due</th></tr></thead>
+    <tbody>
+      <% outRows.forEach(r => { const o = r.out || r.partial_out; %>
+        <tr class="<%= o.late ? 'late' : '' %>">
+          <td><%= r.name %><%= r.unit_label ? ' ' + r.unit_label : '' %><%= o.quantity > 1 ? ` (${o.quantity})` : '' %></td>
+          <td><a href="/reservations/<%= o.reservation_id %>">#<%= o.reservation_id %></a> <%= o.user %></td>
+          <td><%= fmt(o.due) %><% if (o.late) { %> <span class="badge late">overdue</span><% } %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+
+<% if (notChecked.length) { %>
+  <h2>Not checked (<%= notChecked.length %>)</h2>
+  <ul class="columns">
+    <% notChecked.forEach(r => { %><li><%= r.name %><%= r.unit_label ? ' ' + r.unit_label : '' %> <span class="muted"><%= r.location %></span></li><% }) %>
+  </ul>
+<% } %>

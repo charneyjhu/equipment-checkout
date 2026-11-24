@@ -58,6 +58,23 @@ Reservation statuses: `pending` → `confirmed` → `checked_out` → `returned`
 (or `denied` / `cancelled`). Items can be checked in individually; the
 reservation completes when everything is back.
 
+## Inventory mode (staff)
+
+**Inventory** in the staff menu runs the weekly check. One check is open at a time
+and everyone on staff can work on it together (changes sync every few seconds).
+
+- A row per physical thing: each single item, each numbered unit, and one row per
+  counted item (enter how many are on the shelf). Grouped by room, then category, with
+  room tabs, search, and "hide done". Works on phones.
+- Tap a row = present (tap again to undo). **⚠** = report Missing / Damaged / Missing
+  components (tick which) / Other, with notes.
+- Checked-out items are greyed out with borrower, reservation, and due time.
+- **Finish & generate report** freezes the results into a report page and a CSV: a summary
+  block, then every row with status, counts, notes, borrower/due, who checked it and when.
+  CSVs are saved to `reports/inventory/` (gitignored), or to `INVENTORY_REPORT_DIR`. Point that
+  at a Teams/SharePoint folder synced by OneDrive and reports land in Teams automatically.
+  Past reports stay downloadable from the Inventory page. Admins can discard an open check.
+
 ## Emails
 
 Sent to the borrower when:

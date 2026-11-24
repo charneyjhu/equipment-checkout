@@ -9,3 +9,4 @@ db/backup-*.sqlite3
 inventory-for-upload.xlsx
 ~$*
 public/uploads/
+reports/

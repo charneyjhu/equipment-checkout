@@ -1,0 +1,37 @@
+<h1>Inventory</h1>
+
+<div class="card">
+  <% if (open) { %>
+    <h2 style="margin-top:0">Check in progress</h2>
+    <p>Started <%= fmt(open.started_at) %> by <%= open.started_by_name %>. Anyone on staff can join in.</p>
+    <a class="btn" href="/inventory/<%= open.id %>">Continue inventory check</a>
+  <% } else { %>
+    <h2 style="margin-top:0">Weekly inventory check</h2>
+    <p>Walk each room with your phone or laptop and tick off every item. Report anything missing, damaged, or incomplete as you go. When you finish, a report is generated and saved as a CSV.</p>
+    <form method="POST" action="/inventory/start">
+      <button type="submit">Start inventory check</button>
+    </form>
+  <% } %>
+</div>
+
+<h2>Past reports</h2>
+<% if (!past.length) { %>
+  <p class="muted">No completed inventory checks yet.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Completed</th><th>By</th><th>Present</th><th>Issues</th><th>Out</th><th>Not checked</th><th></th></tr></thead>
+    <tbody>
+      <% past.forEach(p => { const sm = p.summary || {}; %>
+        <tr>
+          <td><a href="/inventory/<%= p.id %>/report"><%= fmt(p.completed_at) %></a></td>
+          <td><%= p.completed_by_name || '' %></td>
+          <td><%= sm.present ?? '' %></td>
+          <td><% if (sm.issues) { %><span class="badge late"><%= sm.issues %></span><% } else { %>0<% } %></td>
+          <td><%= sm.out ?? '' %></td>
+          <td><%= sm.not_checked ?? '' %></td>
+          <td><a href="/inventory/<%= p.id %>/report.csv">CSV</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>

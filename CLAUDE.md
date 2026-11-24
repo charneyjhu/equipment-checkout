@@ -16,12 +16,16 @@ README.md has the full feature/concept/deploy docs.
 ## Structure
 - `server.js`: setup, flash/cart-count locals, route mounting, starts `lib/jobs.js`
 - `db/schema.sql`: full schema (idempotent). `db/db.js`: migrations keyed on `PRAGMA user_version`
-  (currently 5), applies schema, seeds defaults. Changes to existing tables need a migration
+  (currently 6), applies schema, seeds defaults. Changes to existing tables need a migration
   in db.js, not just a schema.sql edit.
 - `lib/`: `time` (local time strings), `hours` (open/closed logic, latestReturn),
   `availability` (quantity-based booking math), `rules` (time validation),
   `reservations` (load/list), `emails` (templates), `mailer`, `notify`, `tokens`, `jobs`
-- `routes/`: auth (login, activation, change password), items, cart, reservations, desk, hours, admin
+- `routes/`: auth (login, activation, change password), items, cart, reservations, desk, hours, inventory, admin
+- Inventory mode: `lib/inventory.js` (rows/resolve/summarize/CSV), `routes/inventory.js`, `views/inventory/`,
+  `public/js/inventory.js` (tap/issue dialog/polling; use `form.elements.x`, not `form.x`). Checks are keyed
+  (session, item, unit_id) with unit_id 0 = whole item. On finish the resolved rows are frozen into
+  `inventory_sessions.summary_json`; the CSV goes to `INVENTORY_REPORT_DIR` (default `reports/inventory/`).
 - `middleware/auth.js`: `loadUser`, `requireAuth`, `requireRole`, `isStaff`, `flash`
 
 ## Domain rules

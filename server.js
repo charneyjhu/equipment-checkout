@@ -82,6 +82,7 @@ app.use('/cart', require('./routes/cart')(db, deps));
 app.use('/', require('./routes/reservations')(db, deps));
 app.use('/', require('./routes/desk')(db));
 app.use('/', require('./routes/hours')(db, deps));
+app.use('/inventory', require('./routes/inventory')(db));
 app.use('/admin', require('./routes/admin')(db));
 
 app.get('/', requireAuth, (req, res) => {
