@@ -22,6 +22,19 @@ module.exports = function (db) {
 
   router.post('/login', (req, res) => {
     const { email, password } = req.body;
+
+    // Testing shortcut: with DEV_ADMIN_LOGIN=true, "admin" + blank password logs in as the first admin.
+    if (process.env.DEV_ADMIN_LOGIN === 'true' && (email || '').trim().toLowerCase() === 'admin' && !password) {
+      const admin = db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1").get();
+      if (admin) {
+        return req.session.regenerate((err) => {
+          if (err) return res.status(500).render('login', { title: 'Log in', error: 'Something went wrong. Try again.' });
+          req.session.userId = admin.id;
+          res.redirect('/');
+        });
+      }
+    }
+
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get((email || '').trim().toLowerCase());
 
     if (!user || !user.active || !bcrypt.compareSync(password || '', user.password_hash)) {

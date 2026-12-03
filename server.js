@@ -67,6 +67,7 @@ app.use((req, res, next) => {
   // Per-user display preferences.
   const h24 = !!req.user && req.user.time_format === '24';
   res.locals.h24 = h24;
+  res.locals.devAdminLogin = process.env.DEV_ADMIN_LOGIN === 'true';
   res.locals.theme = (req.user && req.user.theme) || 'system';
   res.locals.fmt = (s) => time.fmt(s, h24);
   res.locals.fmtTime = (s) => time.fmtTime(s, h24);
