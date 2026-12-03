@@ -38,7 +38,7 @@ README.md has the full feature/concept/deploy docs.
   `item_components` = per-item checklist (bulk-loaded 2026-11-23 from the spreadsheet's
   "kit components" tab). `items.info_html` is rich text from the Trix editor (served from
   node_modules at /vendor/trix); ALWAYS pass it through `lib/richtext.clean` before saving, since
-  it's rendered unescaped. `items.manual_url` must go through `richtext.cleanUrl` (http/https only). Photos in `public/uploads/items/` (gitignored), path in
+  it's rendered unescaped. `items.manual_url` must go through `richtext.cleanUrl` (http/https only). Photos are resized by sharp on upload (fit 1920x1080, ≤3 MB; JPEG, or WebP if transparent) into `public/uploads/items/` (gitignored), path in
   `items.image_url`.
 - Inventory was imported 2026-11-23 from `inventory-for-upload.xlsx` (rows 1–131; local only).
 - Items: Availability = quantity − units held

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const sharp = require('sharp');
 const units = require('../lib/units');
 const richtext = require('../lib/richtext');
 const { requireAuth, requireRole, isStaff, flash } = require('../middleware/auth');
@@ -34,19 +35,33 @@ function itemFromBody(b) {
 }
 
 // ---- Item photo uploads (one image per item) ----
+// Uploads are resized to fit within MAX_W x MAX_H and re-encoded to stay under MAX_BYTES.
 const UPLOAD_DIR = path.join(__dirname, '..', 'public', 'uploads', 'items');
-const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_W = 1920;
+const MAX_H = 1080;
+const MAX_BYTES = 3 * 1024 * 1024;
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    filename: (req, file, cb) =>
-      cb(null, `${Number(req.params.id)}-${crypto.randomBytes(6).toString('hex')}.${IMAGE_TYPES[file.mimetype]}`),
-  }),
-  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
-  fileFilter: (req, file, cb) => cb(null, !!IMAGE_TYPES[file.mimetype]),
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 40 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(null, IMAGE_TYPES.includes(file.mimetype)),
 });
+
+// Returns { data, ext }. Photos become JPEG; images with transparency become WebP.
+async function shrinkImage(buffer) {
+  const base = sharp(buffer).rotate().resize(MAX_W, MAX_H, { fit: 'inside', withoutEnlargement: true });
+  const { hasAlpha } = await sharp(buffer).metadata();
+  let out;
+  for (const quality of [85, 75, 65, 55, 45]) {
+    out = hasAlpha
+      ? { data: await base.clone().webp({ quality }).toBuffer(), ext: 'webp' }
+      : { data: await base.clone().jpeg({ quality, mozjpeg: true }).toBuffer(), ext: 'jpg' };
+    if (out.data.length <= MAX_BYTES) break;
+  }
+  return out;
+}
 
 function removeUpload(imageUrl) {
   if (!imageUrl || !imageUrl.startsWith('/uploads/items/')) return;
@@ -242,16 +257,25 @@ module.exports = function (db, { availability }) {
   router.post('/:id(\\d+)/image', adminOnly, (req, res, next) => {
     const item = getItem(req.params.id);
     if (!item) return res.status(404).render('error', { title: 'Not found', message: 'Item not found.' });
-    upload.single('image')(req, res, (err) => {
+    upload.single('image')(req, res, async (err) => {
       if (err) {
-        flash(req, err.code === 'LIMIT_FILE_SIZE' ? 'That image is too large (8 MB max).' : 'Upload failed.', 'error');
+        flash(req, err.code === 'LIMIT_FILE_SIZE' ? 'That image is too large (40 MB max).' : 'Upload failed.', 'error');
         return res.redirect(backToItem(item.id));
       }
       if (!req.file) {
         flash(req, 'Choose a JPEG, PNG, WebP, or GIF image.', 'error');
         return res.redirect(backToItem(item.id));
       }
-      db.prepare('UPDATE items SET image_url = ? WHERE id = ?').run(`/uploads/items/${req.file.filename}`, item.id);
+      let filename;
+      try {
+        const { data, ext } = await shrinkImage(req.file.buffer);
+        filename = `${item.id}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+        await fs.promises.writeFile(path.join(UPLOAD_DIR, filename), data);
+      } catch (e) {
+        flash(req, "Couldn't read that image. Try a JPEG or PNG.", 'error');
+        return res.redirect(backToItem(item.id));
+      }
+      db.prepare('UPDATE items SET image_url = ? WHERE id = ?').run(`/uploads/items/${filename}`, item.id);
       removeUpload(item.image_url);
       flash(req, 'Photo updated.');
       res.redirect(backToItem(item.id));
