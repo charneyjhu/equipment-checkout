@@ -8,7 +8,7 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-const SCHEMA_VERSION = 6; // v6 only adds tables (inventory_*), created by schema.sql
+const SCHEMA_VERSION = 7; // v6 only adds tables (inventory_*), created by schema.sql
 
 const tableExists = (name) =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -63,6 +63,49 @@ if (db.pragma('user_version', { simple: true }) < 4 && tableExists('items')) {
 if (db.pragma('user_version', { simple: true }) < 5 && tableExists('items')) {
   addColumn('items', 'info_html', 'TEXT');
   addColumn('items', 'manual_url', 'TEXT');
+}
+
+// v7: 'lost' status for items and units, plus model / serial number / checkout notes.
+// SQLite can't alter a CHECK constraint, so items and item_units are rebuilt with the
+// new status list (copying their existing definitions, so all columns are kept).
+if (db.pragma('user_version', { simple: true }) < 7 && tableExists('items')) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backup = path.join(path.dirname(DB_PATH), `backup-before-v7-${stamp}.sqlite3`);
+  db.exec(`VACUUM INTO '${backup.replace(/'/g, "''")}'`);
+  console.log(`Migrating database to v7 (backup saved to ${backup})`);
+
+  const rebuildWithLost = (table) => {
+    const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table).sql;
+    if (sql.includes("'lost'")) return;
+    const newSql = sql
+      .replace(/^CREATE TABLE "?\w+"?/, `CREATE TABLE ${table}_v7`)
+      .replace("'maintenance', 'retired')", "'maintenance', 'retired', 'lost')");
+    if (!newSql.includes("'lost'")) throw new Error(`v7 migration: couldn't find the status list in ${table}`);
+    const seq = db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(table);
+    db.exec(newSql);
+    db.exec(`INSERT INTO ${table}_v7 SELECT * FROM ${table}`);
+    db.exec(`DROP TABLE ${table}`);
+    db.exec(`ALTER TABLE ${table}_v7 RENAME TO ${table}`);
+    if (seq) db.prepare('UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = ?').run(seq.seq, table);
+  };
+
+  // Foreign keys must be off while tables that others reference are swapped out
+  // (and this pragma can't change inside a transaction).
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      rebuildWithLost('items');
+      rebuildWithLost('item_units');
+      addColumn('items', 'model', 'TEXT');
+      addColumn('items', 'serial_number', 'TEXT');
+      addColumn('items', 'checkout_notes', 'TEXT');
+      addColumn('item_units', 'serial_number', 'TEXT');
+      const problems = db.pragma('foreign_key_check');
+      if (problems.length) throw new Error(`v7 migration: foreign key problems ${JSON.stringify(problems)}`);
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
 }
 
 const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');

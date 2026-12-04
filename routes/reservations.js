@@ -200,7 +200,7 @@ module.exports = function (db, { availability, hours }) {
       }
     }
     for (const l of r.lines) {
-      if (['maintenance', 'retired'].includes(l.item_status)) errors.push(`${l.item_name} is marked ${l.item_status}.`);
+      if (units.isBlocked(l.item_status)) errors.push(`${l.item_name} is marked ${l.item_status}.`);
       const onShelf = l.item_quantity - availability.outNow(l.item_id, r.id);
       if (l.quantity > onShelf) {
         errors.push(

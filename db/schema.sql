@@ -28,11 +28,11 @@ CREATE TABLE IF NOT EXISTS items (
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
   description TEXT,
   image_url TEXT,
-  -- Only 'available' / 'maintenance' / 'retired' are set now; whether it's out is derived.
-  status TEXT NOT NULL CHECK (status IN ('available', 'checked_out', 'reserved', 'maintenance', 'retired')) DEFAULT 'available',
+  -- Only 'available' / 'maintenance' / 'retired' / 'lost' are set now; whether it's out is derived.
+  status TEXT NOT NULL CHECK (status IN ('available', 'checked_out', 'reserved', 'maintenance', 'retired', 'lost')) DEFAULT 'available',
   requires_authorization INTEGER NOT NULL DEFAULT 0,  -- only listed users may borrow
   needs_approval INTEGER NOT NULL DEFAULT 0,          -- reservations containing it start as pending
-  -- unique = one asset (asset_tag on the item); units = several identical, individually
+  -- unique = one asset (asset_tag on the item; hidden in the app for now); units = several identical, individually
   -- tagged assets in item_units; bulk = fungible, counted by quantity only.
   kind TEXT NOT NULL CHECK (kind IN ('unique', 'units', 'bulk')) DEFAULT 'unique',
   quantity INTEGER NOT NULL DEFAULT 1,  -- for 'units', kept in sync with in-service units
@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS items (
   staff_notes TEXT,                     -- internal notes, not shown to users
   info_html TEXT,                       -- "More information": sanitized rich text (lib/richtext.js)
   manual_url TEXT,                      -- link to a hosted PDF manual
+  model TEXT,                           -- make/model, shown to borrowers
+  serial_number TEXT,                   -- 'unique' items only; units have their own
+  checkout_notes TEXT,                  -- one per line, told to the borrower at checkout
   loan_period_hours INTEGER NOT NULL DEFAULT 48,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -58,8 +61,9 @@ CREATE TABLE IF NOT EXISTS item_units (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   label TEXT NOT NULL,                 -- "#1"
-  asset_tag TEXT UNIQUE,
-  status TEXT NOT NULL CHECK (status IN ('available', 'maintenance', 'retired')) DEFAULT 'available',
+  asset_tag TEXT UNIQUE,               -- not shown in the app for now (no asset-tag system yet)
+  serial_number TEXT,
+  status TEXT NOT NULL CHECK (status IN ('available', 'maintenance', 'retired', 'lost')) DEFAULT 'available',
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE(item_id, label)

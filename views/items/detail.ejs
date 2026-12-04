@@ -21,13 +21,14 @@
     <p class="muted">
       <%= item.category_name || 'Uncategorized' %><% if (item.staff_only) { %> (staff only)<% } %>
       <% if (item.location) { %> · <%= item.location %><% } %>
-      <% if (item.asset_tag && isStaff) { %> · Asset tag <%= item.asset_tag %><% } %>
+      <% if (item.model) { %> · <%= item.model %><% } %>
+      <% if (item.serial_number && isStaff && item.kind === 'unique') { %> · S/N <%= item.serial_number %><% } %>
       · Loan period <%= item.loan_period_hours %> hours
     </p>
     <p>
       <% if (item.kind === 'unique') { %>
         <span class="badge <%= item.effective_status %>"><%= item.effective_status.replace('_', ' ') %></span>
-      <% } else if (['maintenance', 'retired'].includes(item.status)) { %>
+      <% } else if (['maintenance', 'retired', 'lost'].includes(item.status)) { %>
         <span class="badge <%= item.status %>"><%= item.status %></span>
       <% } else { %>
         <span class="badge <%= item.available_now > 0 ? 'available' : 'checked_out' %>"><%= item.available_now %> of <%= item.total %> available</span>
@@ -43,7 +44,7 @@
 
     <% if (!authorized) { %>
       <p class="muted">This item requires authorization. Ask the checkout center to grant you access before you can reserve it.</p>
-    <% } else if (item.status === 'maintenance' || item.status === 'retired' || item.quantity < 1) { %>
+    <% } else if (['maintenance', 'retired', 'lost'].includes(item.status) || item.quantity < 1) { %>
       <p class="muted">This item is not currently available for reservation.</p>
     <% } else if (inCart && item.kind === 'unique') { %>
       <p>This item is in your cart. <a href="/cart">Go to cart &rarr;</a></p>
@@ -79,7 +80,7 @@
 
 <h2 id="components">What's included</h2>
 <% if (!components.length) { %>
-  <p class="muted"><%= currentUser.role === 'admin' ? 'No components listed yet. Add everything that should come back with this item.' : 'No component list for this item yet.' %></p>
+  <p class="muted"><%= currentUser.role === 'admin' ? 'No components listed yet. Add everything that should come back with this item.' : checkoutNotes.length ? '' : 'No component list for this item yet.' %></p>
 <% } else if (currentUser.role !== 'admin') { %>
   <p class="muted">Check that everything is there when you pick up and return.</p>
   <ul class="components">
@@ -124,26 +125,34 @@
     <button type="submit" class="small">Add</button>
   </form>
 <% } %>
+<% if (checkoutNotes.length) { %>
+  <ul class="checkout-notes">
+    <% checkoutNotes.forEach(n => { %><li><%= n %></li><% }) %>
+  </ul>
+<% } %>
+<% if (currentUser.role === 'admin') { %>
+  <p class="muted"><%= checkoutNotes.length ? 'Edit these notes' : 'Add checkout notes (e.g. "Does not come with IEC power cable")' %> on the <a href="/items/<%= item.id %>/edit">edit page</a>.</p>
+<% } %>
 
 <% if (isStaff && item.kind === 'units') { %>
   <h2 id="units">Units</h2>
-  <p class="muted">Each unit is tracked individually. Borrowers only see how many are available. Units in maintenance or retired aren't counted.</p>
+  <p class="muted">Each unit is tracked individually. Borrowers only see how many are available. Units in maintenance, lost, or retired aren't counted.</p>
   <table class="compact">
-    <thead><tr><th>Unit</th><th>Asset tag</th><th>Status</th><th>Notes</th><th>Currently</th><% if (currentUser.role === 'admin') { %><th></th><% } %></tr></thead>
+    <thead><tr><th>Unit</th><th>Serial number</th><th>Status</th><th>Notes</th><th>Currently</th><% if (currentUser.role === 'admin') { %><th></th><% } %></tr></thead>
     <tbody>
       <% unitList.forEach(u => { %>
         <tr>
           <% if (currentUser.role === 'admin') { %>
             <td><input form="unit-<%= u.id %>" type="text" name="label" value="<%= u.label %>" class="short" aria-label="Unit label"></td>
-            <td><input form="unit-<%= u.id %>" type="text" name="asset_tag" value="<%= u.asset_tag || '' %>" class="short" aria-label="Asset tag"></td>
+            <td><input form="unit-<%= u.id %>" type="text" name="serial_number" value="<%= u.serial_number || '' %>" aria-label="Serial number"></td>
             <td>
               <select form="unit-<%= u.id %>" name="status" aria-label="Status">
-                <% ['available', 'maintenance', 'retired'].forEach(s => { %><option value="<%= s %>" <%= u.status === s ? 'selected' : '' %>><%= s === 'available' ? 'in service' : s %></option><% }) %>
+                <% ['available', 'maintenance', 'lost', 'retired'].forEach(s => { %><option value="<%= s %>" <%= u.status === s ? 'selected' : '' %>><%= s === 'available' ? 'in service' : s %></option><% }) %>
               </select>
             </td>
             <td><input form="unit-<%= u.id %>" type="text" name="notes" value="<%= u.notes || '' %>" aria-label="Notes"></td>
           <% } else { %>
-            <td><%= u.label %></td><td><%= u.asset_tag || '—' %></td>
+            <td><%= u.label %></td><td><%= u.serial_number || '—' %></td>
             <td><span class="badge <%= u.status === 'available' ? 'available' : u.status %>"><%= u.status === 'available' ? 'in service' : u.status %></span></td>
             <td><%= u.notes || '' %></td>
           <% } %>
@@ -166,7 +175,7 @@
   <% if (currentUser.role === 'admin') { %>
     <form method="POST" action="/items/<%= item.id %>/units" class="row-form">
       <input type="text" name="label" value="<%= nextUnitLabel %>" class="short" aria-label="New unit label">
-      <input type="text" name="asset_tag" placeholder="Asset tag (optional)" aria-label="Asset tag">
+      <input type="text" name="serial_number" placeholder="Serial number (optional)" aria-label="Serial number">
       <button type="submit" class="small">Add unit</button>
     </form>
     <p class="muted"><a href="/items/<%= item.id %>?retired=1#units">Show retired units</a></p>

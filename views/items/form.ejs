@@ -12,7 +12,7 @@
   <fieldset class="kind">
     <legend>Type</legend>
     <label class="check"><input type="radio" name="kind" value="unique" <%= v.kind === 'unique' || !v.kind ? 'checked' : '' %>>
-      Single item <span class="muted">(one asset with its own tag, e.g. a mixer)</span></label>
+      Single item <span class="muted">(one asset, e.g. a mixer)</span></label>
     <label class="check"><input type="radio" name="kind" value="units" <%= v.kind === 'units' ? 'checked' : '' %>>
       Numbered units <span class="muted">(several identical assets, each tracked: Mic Stand #1, #2…; borrowers see a quantity)</span></label>
     <label class="check"><input type="radio" name="kind" value="bulk" <%= v.kind === 'bulk' ? 'checked' : '' %>>
@@ -24,16 +24,19 @@
   <% if (!item) { %>
   <label data-kind="units">How many units
     <input type="number" name="unit_count" min="1" max="200" value="<%= v.unit_count || 2 %>">
-    <span class="muted">Creates #1, #2, … You can add asset tags to each on the item page.</span>
+    <span class="muted">Creates #1, #2, … You can add serial numbers to each on the item page.</span>
   </label>
   <% } else { %>
-  <p data-kind="units" class="muted">Manage individual units (add, tag, mark for maintenance) on the item page.</p>
+  <p data-kind="units" class="muted">Manage individual units (add, serial numbers, mark for maintenance or lost) on the item page.</p>
   <% } %>
   <label data-kind="bulk">Quantity on hand
     <input type="number" name="quantity" min="1" value="<%= v.quantity || 1 %>">
   </label>
-  <label data-kind="unique">Asset tag
-    <input type="text" name="asset_tag" value="<%= v.asset_tag || '' %>">
+  <label>Model <span class="muted">(make and model, shown to borrowers)</span>
+    <input type="text" name="model" value="<%= v.model || '' %>" placeholder="e.g. Shure SM58">
+  </label>
+  <label data-kind="unique">Serial number <span class="muted">(only workers and admins see this)</span>
+    <input type="text" name="serial_number" value="<%= v.serial_number || '' %>">
   </label>
   <label>Category
     <select name="category_id">
@@ -54,6 +57,9 @@
     <input id="info_html" type="hidden" name="info_html" value="<%= v.info_html || '' %>">
     <trix-editor input="info_html" class="rich" aria-labelledby="info-label"></trix-editor>
   </div>
+  <label>Checkout notes <span class="muted">(one per line; shown with the components list and told to the borrower at checkout, e.g. "Does not come with IEC power cable")</span>
+    <textarea name="checkout_notes" rows="2"><%= v.checkout_notes || '' %></textarea>
+  </label>
   <label>Manual link <span class="muted">(web address of a hosted PDF)</span>
     <input type="url" name="manual_url" value="<%= v.manual_url || '' %>" placeholder="https://…/manual.pdf">
   </label>
@@ -75,7 +81,7 @@
   <% if (item) { %>
     <label>Status
       <select name="status">
-        <% ['available', 'maintenance', 'retired'].forEach(s => { %>
+        <% ['available', 'maintenance', 'lost', 'retired'].forEach(s => { %>
           <option value="<%= s %>" <%= v.status === s ? 'selected' : '' %>><%= s %></option>
         <% }) %>
       </select>

@@ -148,6 +148,7 @@ tr.late td { background: var(--late-row); }
 .badge.available, .badge.returned, .badge.email-sent { background: var(--available); }
 .badge.checked_out { background: var(--checked-out); }
 .badge.maintenance, .badge.retired { background: var(--maintenance); }
+.badge.lost { background: var(--late); }
 .badge.pending { background: var(--pending); }
 .badge.confirmed { background: var(--accent); }
 .badge.denied, .badge.cancelled, .badge.email-logged, .badge.email-queued { background: var(--neutral); }
@@ -297,6 +298,11 @@ table.calendar .note { font-style: italic; }
 ul.components { padding-left: 20px; }
 ul.checklist { list-style: none; padding: 0; margin: 6px 0 0; font-size: 0.9em; }
 ul.checklist li { padding: 1px 0; }
+/* Checkout notes: told to the borrower, listed with the components but not ticked off. */
+ul.checkout-notes { list-style: none; padding: 0; margin: 6px 0 0; }
+ul.checkout-notes li { color: var(--note-text); background: var(--note-bg); border: 1px solid var(--note-border);
+  border-radius: 6px; padding: 4px 10px; margin-bottom: 4px; }
+ul.checkout-notes li::before { content: "Note: "; font-weight: 600; }
 table.compact td, table.compact th { padding: 5px 6px; }
 table.compact input, table.compact select { padding: 5px 6px; font-size: 0.9em; }
 input.short { width: 90px; }

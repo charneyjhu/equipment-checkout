@@ -23,12 +23,12 @@
       <% } %>
       <div class="muted">
         <%= item.category_name || 'Uncategorized' %><% if (item.location) { %> · <%= item.location %><% } %>
-        <% if (isStaff && item.asset_tag) { %> · <%= item.asset_tag %><% } %>
+        <% if (item.model) { %> · <%= item.model %><% } %>
       </div>
       <p>
         <% if (item.kind === 'unique') { %>
           <span class="badge <%= item.effective_status %>"><%= item.effective_status.replace('_', ' ') %></span>
-        <% } else if (['maintenance', 'retired'].includes(item.status)) { %>
+        <% } else if (['maintenance', 'retired', 'lost'].includes(item.status)) { %>
           <span class="badge <%= item.status %>"><%= item.status %></span>
         <% } else { %>
           <span class="badge <%= item.available_now > 0 ? 'available' : 'checked_out' %>"><%= item.available_now %> of <%= item.total %> available</span>
@@ -36,7 +36,7 @@
         <% if (item.requires_authorization) { %><span class="tag">authorization required</span><% } %>
         <% if (item.needs_approval) { %><span class="tag">needs approval</span><% } %>
       </p>
-      <% if (!['maintenance', 'retired'].includes(item.status) && item.quantity > 0) { %>
+      <% if (!['maintenance', 'retired', 'lost'].includes(item.status) && item.quantity > 0) { %>
         <form method="POST" action="/cart/add" class="add-form">
           <input type="hidden" name="item_id" value="<%= item.id %>">
           <% if (item.kind !== 'unique') { %>

@@ -28,7 +28,7 @@
   <% } %>
   <% const o = r.out || r.partial_out; %>
   <li class="inv-row<%= r.out ? ' out' : '' %>" data-key="<%= r.key %>" data-item="<%= r.item_id %>" data-unit="<%= r.unit_id %>"
-      data-kind="<%= r.kind %>" data-search="<%= `${r.name} ${r.unit_label || ''} ${r.asset_tag || ''} ${r.category}`.toLowerCase() %>"
+      data-kind="<%= r.kind %>" data-search="<%= `${r.name} ${r.unit_label || ''} ${r.serial_number || ''} ${r.category}`.toLowerCase() %>"
       data-name="<%= r.name %><%= r.unit_label ? ' ' + r.unit_label : '' %>" data-components="<%= JSON.stringify(r.components.map(c => (c.quantity > 1 ? c.quantity + ' × ' : '') + c.name)) %>"
       <% if (r.kind === 'bulk') { %>data-expected="<%= r.expected %>"<% } %>>
     <button type="button" class="inv-tap" aria-pressed="false" <%= r.out ? 'disabled' : '' %>>
@@ -36,7 +36,7 @@
       <span class="inv-main">
         <span class="inv-name"><%= r.name %><% if (r.unit_label) { %> <strong><%= r.unit_label %></strong><% } %></span>
         <span class="inv-sub">
-          <% if (r.asset_tag) { %><span><%= r.asset_tag %></span><% } %>
+          <% if (r.serial_number) { %><span>S/N <%= r.serial_number %></span><% } %>
           <% if (r.maintenance) { %><span class="tag">maintenance</span><% } %>
           <% if (r.kind === 'bulk') { %><span>Expect <%= r.expected %> on shelf<%= r.qty_out ? ` (${r.qty_out} of ${r.total} out)` : '' %></span><% } %>
           <% if (o) { %><span class="inv-out<%= o.late ? ' late' : '' %>">Out to <%= o.user %> · <%= o.late ? 'was due' : 'due' %> <%= fmt(o.due) %> · #<%= o.reservation_id %></span><% } %>

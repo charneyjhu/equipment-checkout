@@ -16,7 +16,7 @@ README.md has the full feature/concept/deploy docs.
 ## Structure
 - `server.js`: setup, flash/cart-count locals, route mounting, starts `lib/jobs.js`
 - `db/schema.sql`: full schema (idempotent). `db/db.js`: migrations keyed on `PRAGMA user_version`
-  (currently 6), applies schema, seeds defaults. Changes to existing tables need a migration
+  (currently 7; v7 rebuilt `items`/`item_units` to add 'lost' to their status CHECKs), applies schema, seeds defaults. Changes to existing tables need a migration
   in db.js, not just a schema.sql edit.
 - `lib/`: `time` (local time strings), `hours` (open/closed logic, latestReturn),
   `availability` (quantity-based booking math), `rules` (time validation),
@@ -35,6 +35,12 @@ README.md has the full feature/concept/deploy docs.
 - Items: `kind` unique (qty 1), units (identical assets in `item_units`; `items.quantity` = units in
   service, kept in sync by `lib/units.syncQuantity` — call it after any unit change), or bulk
   (fungible, `quantity` N). Units are assigned at checkout via `reservation_line_units`.
+  Statuses: `lib/units.STATUSES` (available/maintenance/lost/retired); use `units.isBlocked(status)`
+  rather than listing them. Lost + retired are hidden from users and skipped by inventory.
+  `asset_tag` columns are kept but HIDDEN in the UI (no asset-tag system yet; don't re-add it
+  unless asked). Use `serial_number` (on the item for unique, per unit for units; staff-only)
+  and `model` (shown to all). `items.checkout_notes` = one note per line (`units.noteLines`),
+  shown under the components list and confirmed at checkout.
   `item_components` = per-item checklist (bulk-loaded 2026-11-23 from the spreadsheet's
   "kit components" tab). `items.info_html` is rich text from the Trix editor (served from
   node_modules at /vendor/trix); ALWAYS pass it through `lib/richtext.clean` before saving, since

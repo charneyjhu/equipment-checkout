@@ -18,7 +18,6 @@
           <tr>
             <td>
               <% if (item.kind !== 'bulk' || isStaff) { %><a href="/items/<%= item.id %>"><%= item.name %></a><% } else { %><%= item.name %><% } %>
-              <% if (item.asset_tag) { %><span class="muted"><%= item.asset_tag %></span><% } %>
             </td>
             <td>
               <% if (item.kind !== 'unique') { %>

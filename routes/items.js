@@ -20,7 +20,10 @@ function itemFromBody(b) {
     kind,
     // 'units' quantity is derived from its units (see lib/units.syncQuantity).
     quantity: kind === 'bulk' ? Math.max(1, parseInt(b.quantity, 10) || 1) : 1,
-    asset_tag: kind === 'unique' && b.asset_tag && b.asset_tag.trim() ? b.asset_tag.trim() : null,
+    model: (b.model || '').trim() || null,
+    // Units have their own serial numbers; counted items have none.
+    serial_number: kind === 'unique' ? (b.serial_number || '').trim() || null : null,
+    checkout_notes: units.noteLines(b.checkout_notes).join('\n') || null,
     category_id: b.category_id ? Number(b.category_id) : null,
     location: (b.location || '').trim() || null,
     description: b.description ? b.description.trim() : null,
@@ -30,7 +33,7 @@ function itemFromBody(b) {
     loan_period_hours: Math.max(1, parseInt(b.loan_period_hours, 10) || 48),
     requires_authorization: b.requires_authorization ? 1 : 0,
     needs_approval: b.needs_approval ? 1 : 0,
-    status: ['available', 'maintenance', 'retired'].includes(b.status) ? b.status : 'available',
+    status: units.STATUSES.includes(b.status) ? b.status : 'available',
   };
 }
 
@@ -74,7 +77,8 @@ module.exports = function (db, { availability }) {
   const adminOnly = requireRole('admin');
 
   const getItem = (id) => db.prepare(`${ITEM_QUERY} WHERE i.id = ?`).get(id);
-  const canSee = (user, item) => !!item && (isStaff(user) || (!item.staff_only && item.status !== 'retired'));
+  const canSee = (user, item) =>
+    !!item && (isStaff(user) || (!item.staff_only && !['retired', 'lost'].includes(item.status)));
   const isAuthorized = (itemId, userId) =>
     !!db.prepare('SELECT 1 FROM item_authorizations WHERE item_id = ? AND user_id = ?').get(itemId, userId);
   const components = (itemId) =>
@@ -82,7 +86,7 @@ module.exports = function (db, { availability }) {
 
   function decorate(item) {
     const out = availability.outNow(item.id);
-    const blocked = item.status === 'maintenance' || item.status === 'retired';
+    const blocked = units.isBlocked(item.status);
     const availableNow = blocked ? 0 : Math.max(0, item.quantity - out);
     const effective = blocked ? item.status : availableNow > 0 ? 'available' : 'checked_out';
     // Borrowers see "X of N available" where N = units in service (item.quantity).
@@ -111,6 +115,7 @@ module.exports = function (db, { availability }) {
          WHERE (@cat IS NULL OR i.category_id = @cat)
            AND (@staff = 1 OR COALESCE(c.staff_only, 0) = 0)
            AND (@retired = 1 OR i.status != 'retired')
+           AND (@staff = 1 OR i.status != 'lost')
          ORDER BY c.name, i.name`
       )
       .all({ cat: categoryId, staff: isStaff(req.user) ? 1 : 0, retired: showRetired ? 1 : 0 })
@@ -137,30 +142,27 @@ module.exports = function (db, { availability }) {
       res.status(400).render('items/form', { title: 'Add item', item: null, draft: it, categories: categoriesFor(req.user), error });
     if (!it.name) return fail('Name is required.');
     if (it.manual_url === undefined) return fail('The manual link must be a full web address starting with https://');
-    try {
-      const id = db.transaction(() => {
-        const info = db
-          .prepare(
-            `INSERT INTO items (name, kind, quantity, asset_tag, category_id, location, description, staff_notes,
-                                info_html, manual_url, loan_period_hours, requires_authorization, needs_approval)
-             VALUES (@name, @kind, @quantity, @asset_tag, @category_id, @location, @description, @staff_notes,
-                     @info_html, @manual_url, @loan_period_hours, @requires_authorization, @needs_approval)`
-          )
-          .run(it);
-        const newId = info.lastInsertRowid;
-        if (it.kind === 'units') {
-          const count = Math.min(200, Math.max(1, parseInt(req.body.unit_count, 10) || 1));
-          const ins = db.prepare('INSERT INTO item_units (item_id, label) VALUES (?, ?)');
-          for (let n = 1; n <= count; n++) ins.run(newId, `#${n}`);
-          units.syncQuantity(db, newId);
-        }
-        return newId;
-      })();
-      res.redirect(`/items/${id}`);
-    } catch (e) {
-      if (String(e.message).includes('asset_tag')) return fail('That asset tag is already used by another item.');
-      throw e;
-    }
+    const id = db.transaction(() => {
+      const info = db
+        .prepare(
+          `INSERT INTO items (name, kind, quantity, model, serial_number, checkout_notes, category_id, location,
+                              description, staff_notes, info_html, manual_url, loan_period_hours,
+                              requires_authorization, needs_approval)
+           VALUES (@name, @kind, @quantity, @model, @serial_number, @checkout_notes, @category_id, @location,
+                   @description, @staff_notes, @info_html, @manual_url, @loan_period_hours,
+                   @requires_authorization, @needs_approval)`
+        )
+        .run(it);
+      const newId = info.lastInsertRowid;
+      if (it.kind === 'units') {
+        const count = Math.min(200, Math.max(1, parseInt(req.body.unit_count, 10) || 1));
+        const ins = db.prepare('INSERT INTO item_units (item_id, label) VALUES (?, ?)');
+        for (let n = 1; n <= count; n++) ins.run(newId, `#${n}`);
+        units.syncQuantity(db, newId);
+      }
+      return newId;
+    })();
+    res.redirect(`/items/${id}`);
   });
 
   // ---- Detail ----
@@ -200,6 +202,7 @@ module.exports = function (db, { availability }) {
       authorized,
       authorizedUsers,
       components: components(item.id),
+      checkoutNotes: units.noteLines(item.checkout_notes),
       unitList: isStaff(req.user) && item.kind === 'units' ? units.forItem(db, item.id, { includeRetired: req.query.retired === '1' }) : [],
       nextUnitLabel: item.kind === 'units' ? units.nextLabel(db, item.id) : null,
       inCart: !!(req.session.cart && req.session.cart.lines[item.id]),
@@ -224,17 +227,20 @@ module.exports = function (db, { availability }) {
     try {
       db.transaction(() => {
         db.prepare(
-          `UPDATE items SET name = @name, kind = @kind, quantity = @quantity, asset_tag = @asset_tag,
+          `UPDATE items SET name = @name, kind = @kind, quantity = @quantity, model = @model,
+             serial_number = @serial_number, checkout_notes = @checkout_notes,
              category_id = @category_id, location = @location, description = @description, staff_notes = @staff_notes,
              info_html = @info_html, manual_url = @manual_url,
              loan_period_hours = @loan_period_hours, requires_authorization = @requires_authorization,
              needs_approval = @needs_approval, status = @status
            WHERE id = @id`
         ).run({ ...it, id: item.id });
-        // Switching an item to 'units': its existing asset becomes unit #1.
+        // Switching an item to 'units': its existing asset (tag and serial) becomes unit #1.
         if (it.kind === 'units') {
           if (!db.prepare('SELECT 1 FROM item_units WHERE item_id = ?').get(item.id)) {
-            db.prepare('INSERT INTO item_units (item_id, label, asset_tag) VALUES (?, ?, ?)').run(item.id, '#1', item.asset_tag);
+            db.prepare('INSERT INTO item_units (item_id, label, asset_tag, serial_number) VALUES (?, ?, ?, ?)').run(
+              item.id, '#1', item.asset_tag, item.serial_number
+            );
             db.prepare('UPDATE items SET asset_tag = NULL WHERE id = ?').run(item.id);
           }
           units.syncQuantity(db, item.id);
@@ -343,26 +349,26 @@ module.exports = function (db, { availability }) {
     if (!item || item.kind !== 'units') return res.redirect(backToItem(req.params.id));
     const label = (req.body.label || '').trim() || units.nextLabel(db, item.id);
     try {
-      db.prepare('INSERT INTO item_units (item_id, label, asset_tag, notes) VALUES (?, ?, ?, ?)').run(
+      db.prepare('INSERT INTO item_units (item_id, label, serial_number, notes) VALUES (?, ?, ?, ?)').run(
         item.id,
         label,
-        (req.body.asset_tag || '').trim() || null,
+        (req.body.serial_number || '').trim() || null,
         (req.body.notes || '').trim() || null
       );
       units.syncQuantity(db, item.id);
       flash(req, `Added ${item.name} ${label}.`);
     } catch (e) {
-      flash(req, String(e.message).includes('asset_tag') ? 'That asset tag is already in use.' : `${label} already exists.`, 'error');
+      flash(req, `${label} already exists.`, 'error');
     }
     res.redirect(backToItem(item.id, '#units'));
   });
 
   router.put('/:id(\\d+)/units/:uid(\\d+)', adminOnly, (req, res) => {
-    const status = ['available', 'maintenance', 'retired'].includes(req.body.status) ? req.body.status : 'available';
+    const status = units.STATUSES.includes(req.body.status) ? req.body.status : 'available';
     try {
-      db.prepare('UPDATE item_units SET label = ?, asset_tag = ?, status = ?, notes = ? WHERE id = ? AND item_id = ?').run(
+      db.prepare('UPDATE item_units SET label = ?, serial_number = ?, status = ?, notes = ? WHERE id = ? AND item_id = ?').run(
         (req.body.label || '').trim() || '#?',
-        (req.body.asset_tag || '').trim() || null,
+        (req.body.serial_number || '').trim() || null,
         status,
         (req.body.notes || '').trim() || null,
         req.params.uid,
@@ -371,7 +377,7 @@ module.exports = function (db, { availability }) {
       units.syncQuantity(db, Number(req.params.id));
       flash(req, 'Unit saved.');
     } catch (e) {
-      flash(req, String(e.message).includes('asset_tag') ? 'That asset tag is already in use.' : 'That label is already used.', 'error');
+      flash(req, 'That label is already used.', 'error');
     }
     res.redirect(backToItem(req.params.id, '#units'));
   });

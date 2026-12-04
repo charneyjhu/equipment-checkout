@@ -23,19 +23,26 @@ they get an activation email with a link to choose their password.
   They're numbered sequentially from **#1001**, and `/reservations/1001` is the
   reservation's page (borrowers can change times or cancel there).
 - **Item types**:
-  - **Single item**: one asset with its own asset tag (e.g. Yamaha DM3 mixer).
+  - **Single item**: one asset with its own serial number (e.g. Yamaha DM3 mixer).
   - **Numbered units**: several identical assets tracked individually (Mic Stand
     #1–#10). Borrowers see "X of N available" and pick a quantity. Staff choose
-    which specific units go out at checkout, and can tag each unit, mark it for
-    maintenance (it stops counting as available), or retire it.
+    which specific units go out at checkout, and can record each unit's serial
+    number, mark it for maintenance or lost (it stops counting as available), or retire it.
   - **Counted item**: interchangeable and untracked (e.g. XLR cables). Borrowers
     see a quantity only, with no info page.
-- Each item has a **location** (e.g. Room 307), **staff notes** (hidden from
+- Each item has a **model** (shown to everyone), a **location** (e.g. Room 307), **staff notes** (hidden from
   borrowers), **More information** (rich text edited by admins, shown on the item
   page; HTML is sanitized on save), a **manual link** (URL of a hosted PDF), an optional **photo** (admins upload on the item page; files live in
   `public/uploads/items/`, not in git), and a **components checklist** ("what's
   included"). Everyone sees the checklist on the item and reservation pages, staff tick
   it off at pickup/return, and checkout asks staff to confirm everything is present.
+  **Checkout notes** (one per line, e.g. "Does not come with IEC power cable") show under
+  the checklist but aren't ticked off; checkout asks staff to confirm they told the borrower.
+- **Statuses**: admins can mark an item or unit *maintenance*, *lost*, or *retired*. All
+  three take it out of circulation. Lost and retired items are hidden from borrowers and
+  left out of inventory checks; staff still see lost items with a badge.
+- **Asset tags** are still in the database but hidden everywhere in the app until there's
+  an asset-tag system. Serial numbers are shown to staff only.
 - **Needs approval** (per item): a reservation containing such an item starts as
   *pending* until staff approve it. Everything else is confirmed automatically.
   Reservations staff make are always confirmed.

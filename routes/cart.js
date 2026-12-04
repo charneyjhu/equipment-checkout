@@ -3,6 +3,7 @@
 const express = require('express');
 const time = require('../lib/time');
 const notify = require('../lib/notify');
+const units = require('../lib/units');
 const { validateTimes } = require('../lib/rules');
 const { requireAuth, isStaff, flash } = require('../middleware/auth');
 const { ITEM_QUERY } = require('./items');
@@ -12,7 +13,8 @@ module.exports = function (db, { availability, hours }) {
   router.use(requireAuth);
 
   const getItem = (id) => db.prepare(`${ITEM_QUERY} WHERE i.id = ?`).get(id);
-  const canSee = (user, item) => !!item && (isStaff(user) || (!item.staff_only && item.status !== 'retired'));
+  const canSee = (user, item) =>
+    !!item && (isStaff(user) || (!item.staff_only && !['retired', 'lost'].includes(item.status)));
 
   function cart(req) {
     if (!req.session.cart) req.session.cart = { lines: {} };
@@ -58,7 +60,7 @@ module.exports = function (db, { availability, hours }) {
       flash(req, 'Item not found.', 'error');
       return res.redirect(back);
     }
-    if (item.status === 'maintenance' || item.status === 'retired' || item.quantity < 1) {
+    if (units.isBlocked(item.status) || item.quantity < 1) {
       flash(req, `${item.name} isn't available right now.`, 'error');
       return res.redirect(back);
     }

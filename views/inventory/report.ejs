@@ -28,7 +28,7 @@
     <tbody>
       <% issues.forEach(r => { %>
         <tr>
-          <td><a href="/items/<%= r.item_id %>"><%= r.name %><%= r.unit_label ? ' ' + r.unit_label : '' %></a><% if (r.asset_tag) { %> <span class="muted"><%= r.asset_tag %></span><% } %></td>
+          <td><a href="/items/<%= r.item_id %>"><%= r.name %><%= r.unit_label ? ' ' + r.unit_label : '' %></a><% if (r.serial_number) { %> <span class="muted">S/N <%= r.serial_number %></span><% } %></td>
           <td><%= r.location %></td>
           <td><span class="badge <%= r.result === 'issue' ? 'late' : 'pending' %>"><%= statusText(r) %></span>
             <% if (r.check && r.check.missing_components.length) { %><div class="muted">Missing: <%= r.check.missing_components.join(', ') %></div><% } %></td>
