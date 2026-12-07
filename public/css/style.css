@@ -386,6 +386,12 @@ trix-toolbar .trix-dialog { background: var(--surface); color: var(--text); bord
 ul.columns { columns: 2 260px; padding-left: 18px; }
 @media (max-width: 600px) { .inv-head { margin: 0 -16px 8px; padding: 8px 16px 6px; } }
 
+/* ---- View as patron banner ---- */
+.patron-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 8px 24px; background: var(--note-bg); color: var(--note-text); border-bottom: 1px solid var(--note-border);
+  position: sticky; top: 0; z-index: 20; font-size: 0.92em; }
+@media (max-width: 760px) { .patron-banner { padding: 8px 16px; } }
+
 /* ---- Small screens: compact top bar (brand + account on one line, menu scrolls sideways) ---- */
 .search .btn, .search button { white-space: nowrap; }
 @media (max-width: 760px) {

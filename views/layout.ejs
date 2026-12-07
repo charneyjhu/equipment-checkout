@@ -7,6 +7,14 @@
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+  <% if (viewingAsPatron) { %>
+  <div class="patron-banner" role="status">
+    <span><strong>Viewing as a patron.</strong> This is what borrowers see. Anything you do here uses patron rules.</span>
+    <form action="/view-as-patron/exit" method="POST" class="inline">
+      <button type="submit" class="small">Back to staff view</button>
+    </form>
+  </div>
+  <% } %>
   <% if (currentUser) { %>
   <header class="topbar">
     <a class="brand" href="/"><%= SITE_NAME %></a>
@@ -30,7 +38,12 @@
       <% } %>
     </nav>
     <div class="who">
-      <a href="/account" title="Settings"><%= currentUser.name %></a> <em>(<%= currentUser.role %>)</em>
+      <a href="/account" title="Settings"><%= currentUser.name %></a> <em>(<%= viewingAsPatron ? 'patron view' : currentUser.role %>)</em>
+      <% if (canViewAsPatron) { %>
+      <form action="/view-as-patron" method="POST" class="inline">
+        <button type="submit" class="link-btn" title="See the site the way borrowers do">View as patron</button>
+      </form>
+      <% } %>
       <form action="/logout" method="POST" class="inline">
         <button type="submit" class="link-btn">Log out</button>
       </form>

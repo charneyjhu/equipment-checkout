@@ -27,6 +27,9 @@ README.md has the full feature/concept/deploy docs.
   (session, item, unit_id) with unit_id 0 = whole item. On finish the resolved rows are frozen into
   `inventory_sessions.summary_json`; the CSV goes to `INVENTORY_REPORT_DIR` (default `reports/inventory/`).
 - `middleware/auth.js`: `loadUser`, `requireAuth`, `requireRole`, `isStaff`, `flash`
+- "View as patron" (staff): `session.viewAsPatron` makes `loadUser` set `req.user` to a copy with
+  role 'user'; `req.realUser` is the real account. Role checks should keep using `req.user` so the
+  preview is faithful. Staff and patron views keep separate carts (`session.staffCart`/`patronCart`).
 
 ## Domain rules
 - Roles: admin > worker ("staff") > user. Staff bypass hours/loan limits and their reservations auto-confirm.

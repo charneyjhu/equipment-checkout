@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const tokens = require('../lib/tokens');
 const time = require('../lib/time');
-const { requireAuth, flash } = require('../middleware/auth');
+const { requireAuth, isStaff, flash } = require('../middleware/auth');
 
 const MIN_PASSWORD = 8;
 
@@ -54,6 +54,29 @@ module.exports = function (db) {
       delete req.session.returnTo;
       res.redirect(dest);
     });
+  });
+
+  // ---- View as patron (staff only) ----
+  // Each view keeps its own cart, so staff-only items don't leak into the patron view.
+  router.post('/view-as-patron', requireAuth, (req, res) => {
+    if (!isStaff(req.realUser)) return res.redirect('/');
+    if (!req.session.viewAsPatron) {
+      req.session.staffCart = req.session.cart || null;
+      req.session.cart = req.session.patronCart || null;
+      req.session.viewAsPatron = true;
+    }
+    flash(req, "You're now seeing the site the way patrons do.");
+    res.redirect('/items');
+  });
+
+  router.post('/view-as-patron/exit', requireAuth, (req, res) => {
+    if (req.session.viewAsPatron) {
+      req.session.patronCart = req.session.cart || null;
+      req.session.cart = req.session.staffCart || null;
+      delete req.session.staffCart;
+      delete req.session.viewAsPatron;
+    }
+    res.redirect(req.get('Referer') || '/');
   });
 
   router.post('/logout', (req, res) => {

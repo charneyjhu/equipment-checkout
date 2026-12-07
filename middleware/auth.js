@@ -6,7 +6,10 @@ function loadUser(db) {
         .prepare('SELECT id, name, email, role, active, activated_at, time_format, theme FROM users WHERE id = ?')
         .get(req.session.userId);
       if (user && user.active) {
-        req.user = user;
+        // "View as patron": staff browse with a regular user's role until they switch back.
+        // req.realUser keeps their actual account for the switch-back route.
+        req.realUser = user;
+        req.user = req.session.viewAsPatron && isStaff(user) ? { ...user, role: 'user' } : user;
       } else {
         req.user = null;
         req.session.destroy(() => {});
@@ -15,6 +18,8 @@ function loadUser(db) {
       req.user = null;
     }
     res.locals.currentUser = req.user;
+    res.locals.viewingAsPatron = !!(req.realUser && req.realUser !== req.user);
+    res.locals.canViewAsPatron = isStaff(req.realUser) && !res.locals.viewingAsPatron;
     next();
   };
 }
