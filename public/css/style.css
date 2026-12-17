@@ -119,7 +119,10 @@ code { background: var(--surface-2); padding: 1px 4px; border-radius: 3px; }
   flex-wrap: wrap;
 }
 .brand-block { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
-.hours-line { font-size: 0.8em; color: var(--muted); }
+.hours-line, .help-line { font-size: 0.8em; color: var(--muted); }
+.help-line a { color: var(--link); }
+.account-block { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.help-footer { margin-top: 24px; }
 .hours-line a { color: var(--link); }
 .hours-line strong { color: var(--text); }
 .brand { font-weight: 700; text-decoration: none; color: var(--text); font-size: 1.1em; }
@@ -412,6 +415,9 @@ ul.columns { columns: 2 260px; padding-left: 18px; }
 @media (max-width: 760px) {
   .topbar { gap: 6px 12px; padding: 10px 16px; }
   .brand-block { flex: 1; }
+  /* Account block dissolves so the email line can become its own full-width row below the menu. */
+  .account-block { display: contents; }
+  .account-block .help-line { order: 4; flex: 1 0 100%; }
   .brand { font-size: 1em; }
   .who { font-size: 0.85em; gap: 8px; }
   .topbar nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; gap: 16px; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }

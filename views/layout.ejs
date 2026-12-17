@@ -27,7 +27,6 @@
         <% } %>
         &middot; <a href="/hours">Calendar</a>
       </div>
-      <div class="hours-line">Questions? Email <a href="mailto:<%= SUPPORT_EMAIL %>"><%= SUPPORT_EMAIL %></a></div>
     </div>
     <nav>
       <a href="/items">Browse</a>
@@ -48,6 +47,7 @@
         <a href="/admin/emails">Email Log</a>
       <% } %>
     </nav>
+    <div class="account-block">
     <div class="who">
       <a href="/account" title="Settings"><%= currentUser.name %></a> <em>(<%= viewingAsPatron ? 'patron view' : currentUser.role %>)</em>
       <% if (canViewAsPatron) { %>
@@ -59,6 +59,8 @@
         <button type="submit" class="link-btn">Log out</button>
       </form>
     </div>
+    <div class="help-line"><%- include('partials/_help_line') %></div>
+    </div>
   </header>
   <% } %>
   <main class="container">
@@ -66,6 +68,7 @@
       <div class="<%= flash.type === 'error' ? 'error-box' : 'ok-box' %>"><%= flash.msg %></div>
     <% } %>
     <%- body %>
+    <% if (!currentUser) { %><p class="help-line help-footer"><%- include('partials/_help_line') %></p><% } %>
   </main>
 </body>
 </html>
