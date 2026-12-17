@@ -61,12 +61,17 @@
     <% if (currentUser.role === 'admin') { %>
       <p class="actions">
         <a class="btn secondary small" href="/items/<%= item.id %>/edit">Edit item</a>
-        <% if (item.status !== 'retired') { %>
-        <form class="inline" method="POST" action="/items/<%= item.id %>?_method=DELETE"
-              onsubmit="return confirm('Retire this item? It will be hidden from circulation but its history is kept.');">
-          <button type="submit" class="small danger">Retire item</button>
+        <%# Item status. Anything but "In service" takes the item out of circulation (history is kept). %>
+        <form class="inline status-form" method="POST" action="/items/<%= item.id %>/status?_method=PUT">
+          <label for="item-status" class="sr-only">Item status</label>
+          <select id="item-status" name="status" data-current="<%= item.status %>"
+                  onchange="if (this.value === 'retired' && !confirm('Retire this item? It will be hidden from circulation but its history is kept.')) { this.value = this.dataset.current; return; } this.form.submit();">
+            <% [['available', 'In service'], ['maintenance', 'In maintenance'], ['lost', 'Lost'], ['retired', 'Retired']].forEach(([val, label]) => { %>
+              <option value="<%= val %>" <%= item.status === val ? 'selected' : '' %>><%= label %></option>
+            <% }) %>
+          </select>
+          <noscript><button type="submit" class="small">Save</button></noscript>
         </form>
-        <% } %>
       </p>
     <% } %>
   </div>

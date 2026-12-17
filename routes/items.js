@@ -253,10 +253,20 @@ module.exports = function (db, { availability }) {
     res.redirect(`/items/${item.id}`);
   });
 
-  router.delete('/:id(\\d+)', adminOnly, (req, res) => {
-    // Retire rather than hard-delete, so reservation history is preserved.
-    db.prepare("UPDATE items SET status = 'retired' WHERE id = ?").run(req.params.id);
-    res.redirect('/items');
+  // Change an item's status (in service / maintenance / lost / retired). Items are never
+  // hard-deleted, so reservation history is preserved.
+  const STATUS_LABELS = { available: 'in service', maintenance: 'in maintenance', lost: 'lost', retired: 'retired' };
+  router.put('/:id(\\d+)/status', adminOnly, (req, res) => {
+    const item = getItem(req.params.id);
+    if (!item) return res.status(404).render('error', { title: 'Not found', message: 'Item not found.' });
+    const status = String(req.body.status || '');
+    if (!units.STATUSES.includes(status)) {
+      flash(req, 'Choose a valid status.', 'error');
+      return res.redirect(backToItem(item.id));
+    }
+    db.prepare('UPDATE items SET status = ? WHERE id = ?').run(status, item.id);
+    flash(req, `${item.name} is now ${STATUS_LABELS[status]}.`);
+    res.redirect(backToItem(item.id));
   });
 
   // ---- Photo (admin) ----
