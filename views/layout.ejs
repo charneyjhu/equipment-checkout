@@ -17,12 +17,22 @@
   <% } %>
   <% if (currentUser) { %>
   <header class="topbar">
-    <a class="brand" href="/"><%= SITE_NAME %></a>
+    <div class="brand-block">
+      <a class="brand" href="/"><%= SITE_NAME %></a>
+      <div class="hours-line">
+        <% if (todayHours.closed) { %>
+          Closed today<% if (todayHours.note) { %> (<%= todayHours.note %>)<% } %>
+        <% } else { %>
+          Today <%= fmtTime(todayHours.open) %> &ndash; <%= fmtTime(todayHours.close) %><% if (todayHours.openNow) { %> &middot; <strong>Open now</strong><% } %>
+        <% } %>
+        &middot; <a href="/hours">Calendar</a>
+      </div>
+    </div>
     <nav>
       <a href="/items">Browse</a>
       <a href="/cart">Cart<% if (cartCount) { %> <span class="count"><%= cartCount %></span><% } %></a>
       <a href="/my/reservations">My Reservations</a>
-      <a href="/hours">Hours</a>
+      <a href="/policies">Policies</a>
       <% if (isStaff) { %>
         <span class="nav-sep"></span>
         <a href="/desk">Desk</a>

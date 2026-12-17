@@ -8,7 +8,7 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-const SCHEMA_VERSION = 8; // v6 only adds tables (inventory_*), created by schema.sql
+const SCHEMA_VERSION = 9; // v6 (inventory_*) and v9 (pages) only add tables, created by schema.sql
 
 const tableExists = (name) =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);

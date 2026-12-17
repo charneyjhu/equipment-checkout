@@ -1,0 +1,12 @@
+<h1>Policies</h1>
+
+<% if (page && page.body_html) { %>
+  <div class="rich card"><%- page.body_html %></div>
+  <% if (page.updated_at) { %><p class="muted">Last updated <%= fmt(page.updated_at) %>.</p><% } %>
+<% } else { %>
+  <p class="muted">No policies have been posted yet.</p>
+<% } %>
+
+<% if (currentUser.role === 'admin') { %>
+  <p><a class="btn" href="/policies/edit"><%= page && page.body_html ? 'Edit policies' : 'Write policies' %></a></p>
+<% } %>

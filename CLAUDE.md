@@ -21,7 +21,7 @@ README.md has the full feature/concept/deploy docs.
 - `lib/`: `time` (local time strings), `hours` (open/closed logic, latestReturn),
   `availability` (quantity-based booking math), `rules` (time validation),
   `reservations` (load/list), `emails` (templates), `mailer`, `notify`, `tokens`, `jobs`
-- `routes/`: auth (login, activation, change password), items, cart, reservations, desk, hours, inventory, admin
+- `routes/`: auth (login, activation, change password), items, cart, reservations, desk, hours, pages (admin-editable Policies page), inventory, admin
 - Inventory mode: `lib/inventory.js` (rows/resolve/summarize/CSV), `routes/inventory.js`, `views/inventory/`,
   `public/js/inventory.js` (tap/issue dialog/polling; use `form.elements.x`, not `form.x`). Checks are keyed
   (session, item, unit_id) with unit_id 0 = whole item. On finish the resolved rows are frozen into

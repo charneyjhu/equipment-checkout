@@ -71,6 +71,14 @@ app.use((req, res, next) => {
   res.locals.theme = (req.user && req.user.theme) || 'system';
   res.locals.fmt = (s) => time.fmt(s, h24);
   res.locals.fmtTime = (s) => time.fmtTime(s, h24);
+  // Today's hours, shown under the site name in the header.
+  if (req.user) {
+    const now = new Date();
+    const s = deps.hours.sessionOn(now);
+    res.locals.todayHours = s.closed
+      ? { closed: true, note: s.note }
+      : { closed: false, open: s.open, close: s.close, note: s.note, openNow: now >= s.openAt && now <= s.closeAt };
+  }
   const lines = (req.session.cart && req.session.cart.lines) || {};
   res.locals.cartCount = Object.values(lines).reduce((a, b) => a + Number(b), 0);
   next();
@@ -83,6 +91,7 @@ app.use('/cart', require('./routes/cart')(db, deps));
 app.use('/', require('./routes/reservations')(db, deps));
 app.use('/', require('./routes/desk')(db));
 app.use('/', require('./routes/hours')(db, deps));
+app.use('/', require('./routes/pages')(db));
 app.use('/inventory', require('./routes/inventory')(db));
 app.use('/admin', require('./routes/admin')(db));
 

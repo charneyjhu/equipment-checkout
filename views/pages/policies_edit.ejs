@@ -1,0 +1,18 @@
+<p><a href="/policies">&larr; Policies</a></p>
+<h1>Edit policies</h1>
+
+<form class="stack" method="POST" action="/policies">
+  <input id="body_html" type="hidden" name="body_html" value="<%= page ? page.body_html || '' : '' %>">
+  <trix-editor input="body_html" class="rich" aria-label="Policies"></trix-editor>
+  <div>
+    <button type="submit">Save policies</button>
+    <a href="/policies" class="muted">Cancel</a>
+  </div>
+</form>
+
+<link rel="stylesheet" href="/vendor/trix/trix.css">
+<script src="/vendor/trix/trix.umd.min.js"></script>
+<script>
+  // No file attachments in policies.
+  document.addEventListener('trix-file-accept', (e) => e.preventDefault());
+</script>

@@ -22,6 +22,14 @@ CREATE TABLE IF NOT EXISTS categories (
   sort_order INTEGER NOT NULL DEFAULT 0   -- display order (admins drag to reorder)
 );
 
+-- Editable site pages (currently just 'policies'); body_html is cleaned by lib/richtext.
+CREATE TABLE IF NOT EXISTS pages (
+  slug TEXT PRIMARY KEY,
+  body_html TEXT,
+  updated_at TEXT,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+
 CREATE TABLE IF NOT EXISTS items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
