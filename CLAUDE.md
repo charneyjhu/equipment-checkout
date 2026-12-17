@@ -16,7 +16,7 @@ README.md has the full feature/concept/deploy docs.
 ## Structure
 - `server.js`: setup, flash/cart-count locals, route mounting, starts `lib/jobs.js`
 - `db/schema.sql`: full schema (idempotent). `db/db.js`: migrations keyed on `PRAGMA user_version`
-  (currently 7; v7 rebuilt `items`/`item_units` to add 'lost' to their status CHECKs), applies schema, seeds defaults. Changes to existing tables need a migration
+  (currently 8; v7 rebuilt `items`/`item_units` to add 'lost' to their status CHECKs; v8 added `categories.sort_order`, set by drag-and-drop in Admin > Categories and used by every category list: order by `sort_order, name`, and new categories take MAX+1), applies schema, seeds defaults. Changes to existing tables need a migration
   in db.js, not just a schema.sql edit.
 - `lib/`: `time` (local time strings), `hours` (open/closed logic, latestReturn),
   `availability` (quantity-based booking math), `rules` (time validation),

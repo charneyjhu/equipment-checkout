@@ -24,7 +24,11 @@ if (itemCount === 0) {
   const category = (name, description) => {
     const row = db.prepare('SELECT id FROM categories WHERE name = ?').get(name);
     if (row) return row.id;
-    return db.prepare('INSERT INTO categories (name, description) VALUES (?, ?)').run(name, description).lastInsertRowid;
+    return db
+      .prepare(
+        'INSERT INTO categories (name, description, sort_order) VALUES (?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories))'
+      )
+      .run(name, description).lastInsertRowid;
   };
   const cameras = category('Cameras & Video', 'Cameras, lenses, tripods, video accessories');
   const audio = category('Audio', 'Recorders, mics, interfaces, cables');

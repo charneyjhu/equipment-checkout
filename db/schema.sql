@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
   description TEXT,
-  staff_only INTEGER NOT NULL DEFAULT 0   -- only visible to workers/admins (e.g. Office)
+  staff_only INTEGER NOT NULL DEFAULT 0,  -- only visible to workers/admins (e.g. Office)
+  sort_order INTEGER NOT NULL DEFAULT 0   -- display order (admins drag to reorder)
 );
 
 CREATE TABLE IF NOT EXISTS items (

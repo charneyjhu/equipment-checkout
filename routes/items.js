@@ -94,7 +94,7 @@ module.exports = function (db, { availability }) {
   }
 
   const categoriesFor = (user) =>
-    db.prepare(`SELECT * FROM categories ${isStaff(user) ? '' : 'WHERE staff_only = 0'} ORDER BY name`).all();
+    db.prepare(`SELECT * FROM categories ${isStaff(user) ? '' : 'WHERE staff_only = 0'} ORDER BY sort_order, name`).all();
 
   const backToItem = (id, anchor = '') => `/items/${id}${anchor}`;
 

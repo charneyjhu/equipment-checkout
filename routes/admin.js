@@ -63,7 +63,7 @@ module.exports = function (db) {
     db
       .prepare(
         `SELECT c.*, (SELECT COUNT(*) FROM items i WHERE i.category_id = c.id AND i.status != 'retired') AS item_count
-         FROM categories c ORDER BY c.name`
+         FROM categories c ORDER BY c.sort_order, c.name`
       )
       .all();
 
@@ -77,13 +77,45 @@ module.exports = function (db) {
       res.status(400).render('admin/categories', { title: 'Manage categories', categories: allCategories(), error });
     if (!name) return fail('Name is required.');
     try {
-      db.prepare('INSERT INTO categories (name, description, staff_only) VALUES (?, ?, ?)').run(
+      db.prepare(
+        `INSERT INTO categories (name, description, staff_only, sort_order)
+         VALUES (?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories))`
+      ).run(
         name,
         (req.body.description || '').trim() || null,
         req.body.staff_only ? 1 : 0
       );
     } catch (e) {
       return fail('That category already exists.');
+    }
+    res.redirect('/admin/categories');
+  });
+
+  // Save a new order: `order` is a comma-separated list of category ids, first to last.
+  // Called by the drag-and-drop script (fetch) and answers 204; plain posts get a redirect.
+  const saveOrder = db.transaction((ids) => {
+    const set = db.prepare('UPDATE categories SET sort_order = ? WHERE id = ?');
+    ids.forEach((id, i) => set.run(i, id));
+  });
+  router.post('/categories/order', (req, res) => {
+    const ids = String(req.body.order || '').split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0);
+    if (!ids.length || new Set(ids).size !== ids.length) return res.status(400).send('Bad order');
+    const known = new Set(db.prepare('SELECT id FROM categories').all().map((r) => r.id));
+    if (!ids.every((id) => known.has(id))) return res.status(400).send('Unknown category');
+    // Anything not mentioned (e.g. added in another tab) keeps its place after the listed ones.
+    const rest = allCategories().map((c) => c.id).filter((id) => !ids.includes(id));
+    saveOrder([...ids, ...rest]);
+    res.status(204).end();
+  });
+
+  // No-JavaScript / keyboard fallback: nudge one category up or down.
+  router.put('/categories/:id/move', (req, res) => {
+    const ids = allCategories().map((c) => c.id);
+    const i = ids.indexOf(Number(req.params.id));
+    const j = req.query.dir === 'up' ? i - 1 : i + 1;
+    if (i !== -1 && j >= 0 && j < ids.length) {
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      saveOrder(ids);
     }
     res.redirect('/admin/categories');
   });

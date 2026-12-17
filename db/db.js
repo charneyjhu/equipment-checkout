@@ -8,7 +8,7 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-const SCHEMA_VERSION = 7; // v6 only adds tables (inventory_*), created by schema.sql
+const SCHEMA_VERSION = 8; // v6 only adds tables (inventory_*), created by schema.sql
 
 const tableExists = (name) =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -108,6 +108,15 @@ if (db.pragma('user_version', { simple: true }) < 7 && tableExists('items')) {
   }
 }
 
+// v8: admin-controlled category order. Existing categories keep their current
+// (alphabetical) order until an admin drags them around.
+if (db.pragma('user_version', { simple: true }) < 8 && tableExists('categories')) {
+  if (!hasColumn('categories', 'sort_order')) {
+    addColumn('categories', 'sort_order', 'INTEGER NOT NULL DEFAULT 0');
+    db.exec('UPDATE categories SET sort_order = (SELECT COUNT(*) FROM categories c2 WHERE c2.name < categories.name)');
+  }
+}
+
 const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
 db.exec(schema);
 
@@ -126,7 +135,8 @@ if (db.prepare('SELECT COUNT(*) AS n FROM weekly_hours').get().n === 0) {
 // Staff-only Office category.
 if (!db.prepare("SELECT 1 FROM categories WHERE name = 'Office'").get()) {
   db.prepare(
-    "INSERT INTO categories (name, description, staff_only) VALUES ('Office', 'Office supplies and equipment (staff only)', 1)"
+    `INSERT INTO categories (name, description, staff_only, sort_order)
+     VALUES ('Office', 'Office supplies and equipment (staff only)', 1, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories))`
   ).run();
 }
 

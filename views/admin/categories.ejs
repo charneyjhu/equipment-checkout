@@ -4,11 +4,25 @@
   <div class="error-box"><%= error %></div>
 <% } %>
 
-<table>
-  <thead><tr><th>Name</th><th>Description</th><th>Items</th><th>Visible to</th><th></th></tr></thead>
-  <tbody>
-    <% categories.forEach(c => { %>
-      <tr>
+<p class="muted">
+  Drag a row by its handle (<span aria-hidden="true">&#8942;&#8942;</span>) to set the order categories appear in on the Equipment page.
+  The &uarr; &darr; buttons do the same without dragging. <span id="cat-status" class="cat-status" role="status" aria-live="polite"></span>
+</p>
+
+<table class="cat-table">
+  <thead><tr><th class="cat-order-col"><span class="sr-only">Order</span></th><th>Name</th><th>Description</th><th>Items</th><th>Visible to</th><th></th></tr></thead>
+  <tbody id="cat-rows" data-order-url="/admin/categories/order">
+    <% categories.forEach((c, i) => { %>
+      <tr data-id="<%= c.id %>">
+        <td class="cat-order-col">
+          <span class="drag-handle" title="Drag to reorder" aria-hidden="true">&#8942;&#8942;</span>
+          <form method="POST" action="/admin/categories/<%= c.id %>/move?_method=PUT&amp;dir=up" class="inline">
+            <button type="submit" class="link-btn" aria-label="Move <%= c.name %> up" <%= i === 0 ? 'disabled' : '' %>>&uarr;</button>
+          </form>
+          <form method="POST" action="/admin/categories/<%= c.id %>/move?_method=PUT&amp;dir=down" class="inline">
+            <button type="submit" class="link-btn" aria-label="Move <%= c.name %> down" <%= i === categories.length - 1 ? 'disabled' : '' %>>&darr;</button>
+          </form>
+        </td>
         <td><a href="/items?category=<%= c.id %>"><%= c.name %></a></td>
         <td><%= c.description || '' %></td>
         <td><%= c.item_count %></td>
@@ -27,7 +41,7 @@
       </tr>
     <% }) %>
     <% if (categories.length === 0) { %>
-      <tr><td colspan="5" class="muted">No categories yet.</td></tr>
+      <tr><td colspan="6" class="muted">No categories yet.</td></tr>
     <% } %>
   </tbody>
 </table>
@@ -45,3 +59,6 @@
   </label>
   <button type="submit">Add category</button>
 </form>
+<p class="muted">New categories are added to the end of the list.</p>
+
+<script src="/js/categories.js" defer></script>
