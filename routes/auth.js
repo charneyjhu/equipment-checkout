@@ -35,10 +35,21 @@ module.exports = function (db) {
       }
     }
 
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get((email || '').trim().toLowerCase());
+    // "Username" is either the full email address or just the part before the @
+    // (e.g. jcharne2 for jcharne2@jh.edu). The short form must match exactly one account.
+    const login = (email || '').trim().toLowerCase();
+    let user;
+    if (login.includes('@')) {
+      user = db.prepare('SELECT * FROM users WHERE email = ?').get(login);
+    } else if (login) {
+      const matches = db
+        .prepare("SELECT * FROM users WHERE lower(substr(email, 1, instr(email, '@') - 1)) = ?")
+        .all(login);
+      user = matches.length === 1 ? matches[0] : undefined;
+    }
 
     if (!user || !user.active || !bcrypt.compareSync(password || '', user.password_hash)) {
-      return res.status(401).render('login', { title: 'Log in', error: 'Incorrect email or password.' });
+      return res.status(401).render('login', { title: 'Log in', error: 'Incorrect username or password.' });
     }
     if (!user.activated_at) {
       return res.status(401).render('login', {

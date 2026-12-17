@@ -10,8 +10,8 @@
 <% } %>
 
 <form class="stack" method="POST" action="/login">
-  <label>Email
-    <input type="<%= devAdminLogin ? 'text' : 'email' %>" name="email" required autofocus>
+  <label>Username <span class="muted">(your email address works too)</span>
+    <input type="text" name="email" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false">
   </label>
   <label>Password
     <input type="password" name="password"<%= devAdminLogin ? '' : ' required' %>>
