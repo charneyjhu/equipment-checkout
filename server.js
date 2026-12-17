@@ -11,7 +11,7 @@ const expressLayouts = require('express-ejs-layouts');
 
 const db = require('./db/db');
 const time = require('./lib/time');
-const { SITE_NAME } = require('./lib/site');
+const { SITE_NAME, SUPPORT_EMAIL } = require('./lib/site');
 const { loadUser, requireAuth, isStaff } = require('./middleware/auth');
 
 const deps = {
@@ -29,6 +29,7 @@ app.use(expressLayouts);
 
 Object.assign(app.locals, {
   SITE_NAME,
+  SUPPORT_EMAIL,
   fmt: time.fmt,
   fmtDate: time.fmtDate,
   fmtTime: time.fmtTime,
