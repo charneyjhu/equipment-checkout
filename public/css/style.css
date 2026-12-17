@@ -123,6 +123,9 @@ code { background: var(--surface-2); padding: 1px 4px; border-radius: 3px; }
 .help-line a { color: var(--link); }
 .account-block { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .help-footer { margin-top: 24px; }
+.login-intro { margin-bottom: 20px; }
+.login-title { font-size: 1.35em; font-weight: 700; margin: 0 0 4px; }
+.login-intro p { margin: 0; }
 .hours-line a { color: var(--link); }
 .hours-line strong { color: var(--text); }
 .brand { font-weight: 700; text-decoration: none; color: var(--text); font-size: 1.1em; }

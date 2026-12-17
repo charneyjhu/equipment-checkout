@@ -2,14 +2,15 @@
 const express = require('express');
 const time = require('../lib/time');
 const richtext = require('../lib/richtext');
-const { requireAuth, requireRole, flash } = require('../middleware/auth');
+const { requireRole, flash } = require('../middleware/auth');
 
 module.exports = function (db) {
   const router = express.Router();
   const adminOnly = requireRole('admin');
   const policies = () => db.prepare("SELECT * FROM pages WHERE slug = 'policies'").get();
 
-  router.get('/policies', requireAuth, (req, res) => {
+  // Viewable without logging in (linked from the login page); only editing needs an admin.
+  router.get('/policies', (req, res) => {
     res.render('pages/policies', { title: 'Policies', page: policies() });
   });
 
