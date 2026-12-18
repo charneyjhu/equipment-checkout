@@ -62,7 +62,8 @@
     <% if (currentUser.role === 'admin') { %>
       <div class="actions">
         <a class="btn secondary small" href="/items/<%= item.id %>/edit">Edit item</a>
-        <% if (item.kind !== 'unique' && item.status !== 'retired') { %>
+        <%# Single-copy items use the status dropdown and tracked-unit items manage each unit below; only bulk (quantity-only) items keep a one-click Retire. %>
+        <% if (item.kind === 'bulk' && item.status !== 'retired') { %>
         <form class="inline" method="POST" action="/items/<%= item.id %>?_method=DELETE"
               onsubmit="return confirm('Retire this item? It will be hidden from circulation but its history is kept.');">
           <button type="submit" class="small danger">Retire item</button>

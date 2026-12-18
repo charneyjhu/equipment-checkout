@@ -277,7 +277,7 @@ module.exports = function (db, { availability }) {
     res.redirect(backToItem(item.id));
   });
 
-  // Items with several copies keep the original one-click Retire (units are managed individually).
+  // Bulk (quantity-only) items keep the one-click Retire; tracked-unit items manage each unit individually.
   router.delete('/:id(\\d+)', adminOnly, (req, res) => {
     // Retire rather than hard-delete, so reservation history is preserved.
     db.prepare("UPDATE items SET status = 'retired' WHERE id = ?").run(req.params.id);
