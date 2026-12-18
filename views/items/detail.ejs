@@ -40,6 +40,7 @@
     <% if (item.manual_url) { %>
       <p><a class="btn secondary small" href="<%= item.manual_url %>" target="_blank" rel="noopener noreferrer">📄 Manual (PDF)</a></p>
     <% } %>
+    <% if (isStaff && item.kind === 'unique' && item.status !== 'available' && item.status_note) { %><div class="note-box pre"><strong>Status note:</strong> <%= item.status_note %></div><% } %>
     <% if (isStaff && item.staff_notes) { %><div class="note-box pre"><strong>Staff notes:</strong> <%= item.staff_notes %></div><% } %>
 
     <% if (!authorized) { %>
@@ -59,20 +60,51 @@
     <% } %>
 
     <% if (currentUser.role === 'admin') { %>
-      <p class="actions">
+      <div class="actions">
         <a class="btn secondary small" href="/items/<%= item.id %>/edit">Edit item</a>
-        <%# Item status. Anything but "In service" takes the item out of circulation (history is kept). %>
-        <form class="inline status-form" method="POST" action="/items/<%= item.id %>/status?_method=PUT">
-          <label for="item-status" class="sr-only">Item status</label>
-          <select id="item-status" name="status" data-current="<%= item.status %>"
-                  onchange="if (this.value === 'retired' && !confirm('Retire this item? It will be hidden from circulation but its history is kept.')) { this.value = this.dataset.current; return; } this.form.submit();">
-            <% [['available', 'In service'], ['maintenance', 'In maintenance'], ['lost', 'Lost'], ['retired', 'Retired']].forEach(([val, label]) => { %>
-              <option value="<%= val %>" <%= item.status === val ? 'selected' : '' %>><%= label %></option>
-            <% }) %>
-          </select>
-          <noscript><button type="submit" class="small">Save</button></noscript>
+        <% if (item.kind !== 'unique' && item.status !== 'retired') { %>
+        <form class="inline" method="POST" action="/items/<%= item.id %>?_method=DELETE"
+              onsubmit="return confirm('Retire this item? It will be hidden from circulation but its history is kept.');">
+          <button type="submit" class="small danger">Retire item</button>
         </form>
-      </p>
+        <% } %>
+      </div>
+      <% if (item.kind === 'unique') { %>
+        <%# Single-copy items: status dropdown. Anything but "In service" takes it out of circulation and asks for a note. %>
+        <form id="status-form" class="status-form" method="POST" action="/items/<%= item.id %>/status?_method=PUT" data-current="<%= item.status %>">
+          <label>Status
+            <select name="status">
+              <% [['available', 'In service'], ['maintenance', 'In maintenance'], ['lost', 'Lost'], ['retired', 'Retired']].forEach(([val, label]) => { %>
+                <option value="<%= val %>" <%= item.status === val ? 'selected' : '' %>><%= label %></option>
+              <% }) %>
+            </select>
+          </label>
+          <div class="status-note" <%= item.status === 'available' ? 'hidden' : '' %>>
+            <label>Note <span class="muted">(what's wrong, where it is, who has it&hellip; staff only)</span>
+              <textarea name="status_note" rows="2" maxlength="500"><%= item.status_note || '' %></textarea>
+            </label>
+            <button type="submit" class="small">Save</button>
+          </div>
+          <noscript><style>.status-note[hidden] { display: block; }</style><button type="submit" class="small">Save</button></noscript>
+        </form>
+        <script>
+          (function () {
+            const f = document.getElementById('status-form');
+            const sel = f.elements.status;
+            const note = f.querySelector('.status-note');
+            // Back in service saves straight away; anything else reveals the note box and waits for Save.
+            sel.addEventListener('change', () => {
+              if (sel.value === 'available') return f.submit();
+              note.hidden = false;
+              f.elements.status_note.focus();
+            });
+            f.addEventListener('submit', (e) => {
+              if (sel.value === 'retired' && f.dataset.current !== 'retired' &&
+                  !confirm('Retire this item? It will be hidden from circulation but its history is kept.')) e.preventDefault();
+            });
+          })();
+        </script>
+      <% } %>
     <% } %>
   </div>
 </div>

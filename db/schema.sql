@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS items (
   model TEXT,                           -- make/model, shown to borrowers
   serial_number TEXT,                   -- 'unique' items only; units have their own
   checkout_notes TEXT,                  -- one per line, told to the borrower at checkout
+  status_note TEXT,                     -- staff-only reason when a single-copy item isn't in service
   loan_period_hours INTEGER NOT NULL DEFAULT 48,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

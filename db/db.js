@@ -8,7 +8,7 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-const SCHEMA_VERSION = 9; // v6 (inventory_*) and v9 (pages) only add tables, created by schema.sql
+const SCHEMA_VERSION = 10; // v6 (inventory_*) and v9 (pages) only add tables, created by schema.sql
 
 const tableExists = (name) =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -115,6 +115,11 @@ if (db.pragma('user_version', { simple: true }) < 8 && tableExists('categories')
     addColumn('categories', 'sort_order', 'INTEGER NOT NULL DEFAULT 0');
     db.exec('UPDATE categories SET sort_order = (SELECT COUNT(*) FROM categories c2 WHERE c2.name < categories.name)');
   }
+}
+
+// v10: staff-only note explaining why a single-copy item is in maintenance / lost / retired.
+if (db.pragma('user_version', { simple: true }) < 10 && tableExists('items')) {
+  addColumn('items', 'status_note', 'TEXT');
 }
 
 const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');

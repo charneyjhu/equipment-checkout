@@ -118,7 +118,12 @@ code { background: var(--surface-2); padding: 1px 4px; border-radius: 3px; }
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
-.status-form select { width: auto; padding: 4px 8px; font-size: 0.9em; }
+.status-form { margin: 12px 0 0; max-width: 460px; }
+.status-form select { width: auto; }
+.status-note { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.status-note[hidden] { display: none; }
+.status-note label { width: 100%; }
+.status-note textarea { width: 100%; }
 .brand-block { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
 .hours-line, .help-line { font-size: 0.8em; color: var(--muted); }
 .help-line a { color: var(--link); }

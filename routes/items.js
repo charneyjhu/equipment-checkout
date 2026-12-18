@@ -232,7 +232,8 @@ module.exports = function (db, { availability }) {
              category_id = @category_id, location = @location, description = @description, staff_notes = @staff_notes,
              info_html = @info_html, manual_url = @manual_url,
              loan_period_hours = @loan_period_hours, requires_authorization = @requires_authorization,
-             needs_approval = @needs_approval, status = @status
+             needs_approval = @needs_approval, status = @status,
+             status_note = CASE WHEN @status = 'available' THEN NULL ELSE status_note END
            WHERE id = @id`
         ).run({ ...it, id: item.id });
         // Switching an item to 'units': its existing asset (tag and serial) becomes unit #1.
@@ -256,17 +257,31 @@ module.exports = function (db, { availability }) {
   // Change an item's status (in service / maintenance / lost / retired). Items are never
   // hard-deleted, so reservation history is preserved.
   const STATUS_LABELS = { available: 'in service', maintenance: 'in maintenance', lost: 'lost', retired: 'retired' };
+  // Single-copy items only: items with several copies track status per unit, further down the page.
   router.put('/:id(\\d+)/status', adminOnly, (req, res) => {
     const item = getItem(req.params.id);
     if (!item) return res.status(404).render('error', { title: 'Not found', message: 'Item not found.' });
+    if (item.kind !== 'unique') {
+      flash(req, 'Set the status of each unit in the list below.', 'error');
+      return res.redirect(backToItem(item.id));
+    }
     const status = String(req.body.status || '');
     if (!units.STATUSES.includes(status)) {
       flash(req, 'Choose a valid status.', 'error');
       return res.redirect(backToItem(item.id));
     }
-    db.prepare('UPDATE items SET status = ? WHERE id = ?').run(status, item.id);
+    // The note explains why it's out of service; it's cleared when the item goes back in service.
+    const note = status === 'available' ? null : String(req.body.status_note || '').trim().slice(0, 500) || null;
+    db.prepare('UPDATE items SET status = ?, status_note = ? WHERE id = ?').run(status, note, item.id);
     flash(req, `${item.name} is now ${STATUS_LABELS[status]}.`);
     res.redirect(backToItem(item.id));
+  });
+
+  // Items with several copies keep the original one-click Retire (units are managed individually).
+  router.delete('/:id(\\d+)', adminOnly, (req, res) => {
+    // Retire rather than hard-delete, so reservation history is preserved.
+    db.prepare("UPDATE items SET status = 'retired' WHERE id = ?").run(req.params.id);
+    res.redirect('/items');
   });
 
   // ---- Photo (admin) ----
